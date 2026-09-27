@@ -1,0 +1,60 @@
+# Publish only current code, build configuration, dependencies and the root README.
+/*
+!/.gitignore
+!/README.md
+!/foundry.toml
+!/remappings.txt
+!/src/
+!/test/
+!/script/
+!/scripts/
+!/lib/
+
+# Keep only the offchain implementation and its tests.
+/scripts/*
+!/scripts/offchain/
+/scripts/offchain/*
+!/scripts/offchain/*.py
+
+# Vendor dependency source and required license notices, without upstream docs.
+/lib/*
+!/lib/forge-std/
+!/lib/openzeppelin-contracts/
+/lib/forge-std/*
+!/lib/forge-std/src/
+!/lib/forge-std/package.json
+!/lib/forge-std/LICENSE-APACHE
+!/lib/forge-std/LICENSE-MIT
+/lib/openzeppelin-contracts/*
+!/lib/openzeppelin-contracts/contracts/
+!/lib/openzeppelin-contracts/package.json
+!/lib/openzeppelin-contracts/LICENSE
+
+# Documentation other than the root README stays local.
+*.md
+*.adoc
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.ppt
+*.pptx
+!/README.md
+
+# Local secrets and generated files must never be committed.
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+*.py[cod]
+node_modules/
+cache/
+out/
+broadcast/
+coverage/
+lcov.info
+slither-report.json
+.audit-runs/
+.audit-tools/
