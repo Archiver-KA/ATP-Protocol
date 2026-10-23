@@ -45,6 +45,17 @@ Remove-Item Env:FOUNDRY_PROFILE
 The default profile runs 512 fuzz cases and 256 invariant runs at depth 128. The
 `ci` profile uses 5,000 fuzz cases and 1,000 invariant runs at depth 500.
 
+Seller delegation integration can be checked separately:
+
+```sh
+forge test --match-contract AtomCoreSellerDelegationTest -vv
+```
+
+This suite checks seller acceptance and revision through the real Core/module
+stack, including session bounds, revocation, inventory and payment to the seller
+Root. Seller spending counters are not sales quotas. These local EOA tests do
+not demonstrate Privy gas sponsorship or real EIP-7702 execution.
+
 ## Repository map
 
 | Path | Purpose |
