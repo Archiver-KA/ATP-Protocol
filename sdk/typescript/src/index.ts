@@ -7,3 +7,4 @@ export * from './errors.js';
 export * from './read.js';
 export * from './transactions.js';
 export * from './delegation.js';
+export * from './disputes.js';
