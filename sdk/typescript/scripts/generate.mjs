@@ -1,0 +1,165 @@
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { validateBuildArtifact } from './build-provenance.mjs';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repo = resolve(root, '../..');
+const check = process.argv.includes('--check');
+const hash = (x) => createHash('sha256').update(x).digest('hex');
+const expectedSources = JSON.parse(readFileSync(resolve(root, 'reference/source-sha256.json')));
+for (const [path, digest] of Object.entries(expectedSources)) {
+  if (hash(readFileSync(resolve(repo, path))) !== digest)
+    throw new Error('Pinned source changed: ' + path);
+}
+const normative = JSON.parse(readFileSync(resolve(root, 'reference/normative-type-strings.json')));
+const names = [
+  'AtomCore',
+  'IntentValidator',
+  'ProtocolConfigRegistry',
+  'AssetRegistry',
+  'EscrowVault',
+  'SettlementFeePolicy',
+  'SettlementEngine',
+  'DelegationManager',
+  'SessionExecutor',
+  'SessionExecutorFactory',
+  'ArbitrationCaseManager',
+  'ArbitrationAwardAuthority',
+  'TimeExecutor',
+  'ATPReceipt',
+  'ATPMetadataRegistry',
+  'SIN',
+];
+const abi = {},
+  artifacts = {};
+for (const name of names) {
+  const path = resolve(repo, 'out', name + '.sol', name + '.json');
+  if (!existsSync(path)) throw new Error('Run forge build first: ' + path);
+  const raw = readFileSync(path);
+  const artifact = JSON.parse(raw);
+  validateBuildArtifact(artifact, name);
+  abi[name] = artifact.abi;
+  artifacts[name] = {
+    abiSHA256: hash(JSON.stringify(artifact.abi)),
+    creationBytecodeSHA256: hash(Buffer.from(artifact.bytecode.object.replace(/^0x/, ''), 'hex')),
+    templateRuntimeSHA256: hash(
+      Buffer.from(artifact.deployedBytecode.object.replace(/^0x/, ''), 'hex'),
+    ),
+  };
+}
+const source = [
+  'src/libraries/ATPHashing.sol',
+  'src/resolution/ArbitrationCaseManager.sol',
+  'src/resolution/ArbitrationAwardAuthority.sol',
+]
+  .map((p) => readFileSync(resolve(repo, p), 'utf8'))
+  .join('\n');
+const strings = {};
+for (const match of source.matchAll(/"([A-Za-z]\w*\((?:[A-Za-z0-9]+ \w+,?)*\))"/g)) {
+  const name = match[1].slice(0, match[1].indexOf('('));
+  if (name in normative) strings[name] = match[1];
+}
+for (const [name, literal] of Object.entries(normative)) {
+  if (strings[name] !== literal) throw new Error('Normative/source mismatch: ' + name);
+}
+const schemas = {};
+for (const [name, literal] of Object.entries(strings)) {
+  schemas[name] = literal
+    .slice(literal.indexOf('(') + 1, -1)
+    .split(',')
+    .map((field) => {
+      const [type, name] = field.split(' ');
+      return { name, type };
+    });
+}
+const typesSource = readFileSync(resolve(repo, 'src/types/ATPTypes.sol'), 'utf8');
+const delegationBody = typesSource.match(/struct DelegationTerms \{([\s\S]*?)\n    \}/)[1];
+const delegationFields = [...delegationBody.matchAll(/^\s*(\w+)\s+(\w+);/gm)].map((m) => ({
+  type: m[1] === 'DelegationLifetime' ? 'uint8' : m[1],
+  name: m[2],
+}));
+const generated =
+  '// Generated from pinned Solidity artifacts; npm run generate. Do not edit.\n' +
+  'export const abis = ' +
+  JSON.stringify(abi, null, 2) +
+  ' as const;\n' +
+  'export const typeStrings = ' +
+  JSON.stringify(strings, null, 2) +
+  ' as const;\n' +
+  'export const schemas = ' +
+  JSON.stringify(schemas, null, 2) +
+  ' as const;\n' +
+  'export const delegationFields = ' +
+  JSON.stringify(delegationFields, null, 2) +
+  ' as const;\n';
+const tsType = (type) =>
+  type === 'address'
+    ? 'Address'
+    : type.startsWith('bytes')
+      ? 'Hex'
+      : type.startsWith('uint') && Number(type.slice(4)) > 48
+        ? 'bigint'
+        : 'number';
+const types =
+  "import type { Address, Hex } from 'viem';\n\n" +
+  Object.entries({ ...schemas, DelegationTerms: delegationFields })
+    .map(
+      ([name, fields]) =>
+        'export type ' +
+        name +
+        ' = {\n' +
+        fields.map((f) => '  readonly ' + f.name + ': ' + tsType(f.type) + ';').join('\n') +
+        '\n};\n',
+    )
+    .join('\n') +
+  '\nexport type StructModels = {\n' +
+  Object.keys(schemas)
+    .map((name) => '  ' + name + ': ' + name + ';')
+    .join('\n') +
+  '\n};\n';
+const provenance =
+  JSON.stringify(
+    {
+      protocolVersion: '2.4.0',
+      sourceRepository: 'Archiver-KA/ATP-Protocol',
+      sourceCommit: 'bc2891f9290302d208292586b3216904ffda22a0',
+      documentationRepository: 'Archiver-KA/ATP-Protocol-Docs',
+      documentationCommit: '188cb3ec99320bb6c59a4758ce341ff27f6adb3e',
+      pinnedSourceFileCount: Object.keys(expectedSources).length,
+      sourceManifestSHA256: hash(readFileSync(resolve(root, 'reference/source-sha256.json'))),
+      documentationManifestSHA256: hash(
+        readFileSync(resolve(root, 'reference/documentation-sha256.json')),
+      ),
+      normativeTypeStringsSHA256: hash(
+        readFileSync(resolve(root, 'reference/normative-type-strings.json')),
+      ),
+      normativeEnumsSHA256: hash(readFileSync(resolve(root, 'reference/normative-enums.json'))),
+      releaseVerdict: 'LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED',
+      compiler: '0.8.24',
+      compilerFullVersion: '0.8.24+commit.e11b9ed9',
+      optimizerRuns: 500,
+      viaIR: true,
+      evmVersion: 'cancun',
+      note: 'Template runtimes are not deployment identity hashes; immutables require exact deployment evidence.',
+      artifacts,
+    },
+    null,
+    2,
+  ) + '\n';
+for (const [name, content] of [
+  ['src/generated.ts', generated],
+  ['src/model.ts', types],
+  ['provenance.json', provenance],
+]) {
+  const path = resolve(root, name);
+  if (check) {
+    if (readFileSync(path, 'utf8') !== content) throw new Error('Generated file differs: ' + name);
+  } else writeFileSync(path, content);
+}
+console.log(
+  check
+    ? 'Generated artifacts match pinned sources/spec.'
+    : 'Generated concrete ABI, model and hashing schemas.',
+);

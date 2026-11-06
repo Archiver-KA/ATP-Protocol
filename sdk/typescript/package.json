@@ -1,0 +1,43 @@
+{
+  "name": "@sinera/atp-sdk",
+  "version": "0.1.0",
+  "description": "Explicit, typed ATP Protocol 2.4 SDK",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md",
+    "provenance.json"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck:api": "tsc -p tsconfig.types.json",
+    "format": "prettier --write src test scripts examples docs *.json *.ts README.md",
+    "format:check": "prettier --check src test scripts examples docs *.json *.ts README.md",
+    "test": "vitest run",
+    "generate": "node scripts/generate.mjs",
+    "check:generated": "node scripts/generate.mjs --check",
+    "verify": "npm run format:check && npm run check:generated && npm run typecheck && npm run typecheck:api && npm test && npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "peerDependencies": {
+    "viem": "2.53.x"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.0",
+    "esbuild": "0.28.2",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "viem": "2.53.1",
+    "vitest": "4.1.9"
+  }
+}
