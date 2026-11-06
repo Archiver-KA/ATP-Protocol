@@ -1,0 +1,75 @@
+
+ RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+
+ ❯ test/c3-transactions.test.ts (4 tests | 4 failed) 17ms
+   × prepares exact caller/calldata without signing or sending 6ms
+   × blocks internal and administrative entrypoints 5ms
+   × approves only the exact config-bound Vault and exact amount 0ms
+   × reports batch items separately, including successful nonterminal progress 3ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:59:07
+   Duration  819ms (transform 330ms, setup 0ms, import 621ms, tests 17ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c3-transactions.test.ts > prepares exact caller/calldata without signing or sending
+Error: AtpFeatureDisabledForReplay
+ ❯ prepareCall src/transactions.ts:110:25
+    108|   args: ContractFunctionArgs<(typeof abis)[M], 'nonpayable' | 'payable…
+    109|   account: Address,
+    110| ): PreparedCall { throw new Error('AtpFeatureDisabledForReplay'); }
+       |                         ^
+    111| export function approvalCall(
+    112|   deployment: Deployment,
+ ❯ test/c3-transactions.test.ts:18:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > blocks internal and administrative entrypoints
+AssertionError: expected [Function] to throw error matching /public|allowed/i but got 'AtpFeatureDisabledForReplay'
+
+- Expected:
+/public|allowed/i
+
++ Received:
+"AtpFeatureDisabledForReplay"
+
+ ❯ test/c3-transactions.test.ts:29:76
+     27| });
+     28| it('blocks internal and administrative entrypoints', () => {
+     29|   expect(() => prepareCall(deployment, 'EscrowVault', 'settle', [], a(…
+       |                                                                            ^
+     30|     /public|allowed/i,
+     31|   );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > approves only the exact config-bound Vault and exact amount
+Error: AtpFeatureDisabledForReplay
+ ❯ approvalCall src/transactions.ts:117:25
+    115|   amount: bigint,
+    116|   owner: Address,
+    117| ): PreparedCall { throw new Error('AtpFeatureDisabledForReplay'); }
+       |                         ^
+    118| function checkPrepared(deployment: Deployment, call: PreparedCall) {
+    119|   requireCondition(
+ ❯ test/c3-transactions.test.ts:37:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > reports batch items separately, including successful nonterminal progress
+Error: AtpFeatureDisabledForReplay
+ ❯ timeoutResults src/transactions.ts:195:11
+    193|   deployment: Deployment,
+    194|   logs: readonly Pick<Log, 'address' | 'data' | 'topics' | 'logIndex' …
+    195| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+       |           ^
+    196| export type Simulation = Readonly<{
+    197|   call: PreparedCall;
+ ❯ test/c3-transactions.test.ts:55:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+

@@ -1,0 +1,13 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c7-client.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  06:24:55
+   Duration  2.48s (transform 1.37s, setup 0ms, import 2.06s, tests 14ms, environment 0ms)
+

@@ -1,0 +1,64 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c1-hashing.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c1-hashing.test.ts (5 tests | 4 failed) 23ms
+     × hashes exact abi-encoded TimePolicy, allowing zero execution 14ms
+     × keeps atom identity separate from typed intent and deployment 3ms
+     × roundtrips two distinct canonical dynamic signature tuples 1ms
+     × quotes ordinary completion and disputed refund from normative integer rules 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > hashes exact abi-encoded TimePolicy, allowing zero execution
+Error: C1 not implemented
+ ❯ hashStruct src/hashing.ts:1:65
+      1| export const hashStruct = (..._args: unknown[]): any => { throw new Er…
+       |                                                                 ^
+      2| export const typedData = hashStruct;
+      3| export const intentDigest = hashStruct;
+ ❯ test/c1-hashing.test.ts:16:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > keeps atom identity separate from typed intent and deployment
+Error: C1 not implemented
+ ❯ hashStruct src/hashing.ts:1:65
+      1| export const hashStruct = (..._args: unknown[]): any => { throw new Er…
+       |                                                                 ^
+      2| export const typedData = hashStruct;
+      3| export const intentDigest = hashStruct;
+ ❯ test/c1-hashing.test.ts:22:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > roundtrips two distinct canonical dynamic signature tuples
+Error: C1 not implemented
+ ❯ hashStruct src/hashing.ts:1:65
+      1| export const hashStruct = (..._args: unknown[]): any => { throw new Er…
+       |                                                                 ^
+      2| export const typedData = hashStruct;
+      3| export const intentDigest = hashStruct;
+ ❯ test/c1-hashing.test.ts:34:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > quotes ordinary completion and disputed refund from normative integer rules
+Error: C1 not implemented
+ ❯ quoteSettlement src/fees.ts:1:67
+      1| export function quoteSettlement(..._args: unknown[]): any { throw new …
+       |                                                                   ^
+      2|
+ ❯ test/c1-hashing.test.ts:40:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  06:09:05
+   Duration  963ms (transform 124ms, setup 0ms, import 553ms, tests 23ms, environment 0ms)
+

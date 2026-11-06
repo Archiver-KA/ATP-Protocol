@@ -1,0 +1,65 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c0-abi.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c0-abi.test.ts (3 tests | 3 failed) 13ms
+     × exposes concrete Core lifecycle absent from IAtomCore 7ms
+     × keeps registry, executor, metadata, receipt and custom errors 2ms
+     × matches exact normative field order and integer widths 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c0-abi.test.ts > C0 concrete ABI and normative schema > exposes concrete Core lifecycle absent from IAtomCore
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ test/c0-abi.test.ts:6:93
+      4| describe('C0 concrete ABI and normative schema', () => {
+      5|   it('exposes concrete Core lifecycle absent from IAtomCore', () => {
+      6|     expect(abis.AtomCore?.some(x => x.type === 'function' && x.name ==…
+       |                                                                                             ^
+      7|     expect(abis.AtomCore?.some(x => x.type === 'function' && x.name ==…
+      8|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/c0-abi.test.ts > C0 concrete ABI and normative schema > keeps registry, executor, metadata, receipt and custom errors
+TypeError: actual value must be number or bigint, received "undefined"
+ ❯ test/c0-abi.test.ts:11:34
+      9|   it('keeps registry, executor, metadata, receipt and custom errors', …
+     10|     for (const name of ['ProtocolConfigRegistry', 'SessionExecutor', '…
+     11|       expect(abis[name]?.length).toBeGreaterThan(0);
+       |                                  ^
+     12|     }
+     13|     expect(abis.AtomCore?.some(x => x.type === 'error' && x.name === '…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/c0-abi.test.ts > C0 concrete ABI and normative schema > matches exact normative field order and integer widths
+AssertionError: expected undefined to be 'TimePolicy(uint64 acceptanceWindow,ui…' // Object.is equality
+
+- Expected:
+"TimePolicy(uint64 acceptanceWindow,uint64 reacceptanceWindow,uint64 executionDuration,uint64 challengeWindow)"
+
++ Received:
+undefined
+
+ ❯ test/c0-abi.test.ts:16:36
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  06:07:24
+   Duration  350ms (transform 44ms, setup 0ms, import 67ms, tests 13ms, environment 0ms)
+

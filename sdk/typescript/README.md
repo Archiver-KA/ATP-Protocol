@@ -1,3 +1,172 @@
-# ATP SDK — checkpoint C0
+# ATP TypeScript SDK
 
-ABI/model/build-provenance bootstrap. Later checkpoints add runtime helpers and full usage documentation. No release or production approval is implied.
+Typed consumer SDK for ATP Protocol **2.4.0**, with explicit preparation,
+simulation, wallet submission and readback.
+Source: Archiver-KA/ATP-Protocol@bc2891f.
+Normative docs: Archiver-KA/ATP-Protocol-Docs@188cb3e.
+
+The authoritative protocol verdict remains
+**LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED**.
+This package does not change release gates, wallet authority or production approval.
+
+## Development and verification
+
+Requirements: Node 20+ (verified locally with Node 24), npm, Foundry 1.7.1,
+Solidity 0.8.24 and Python 3.10+ for cross-builder parity tests.
+Dependencies are exact in package-lock.json; viem is a 2.53.x
+peer, verified with 2.53.1.
+
+From the implementation repository:
+
+    forge build --sizes --skip test --skip script
+    cd sdk/typescript
+    npm ci
+    npm run verify
+    npm run test:integration
+    npm run check:package
+
+The integration command compiles the test-only ERC-1271 wallet and starts an
+isolated Anvil on a free local port, then shuts it down. Set ATP_SOLC or
+ATP_ANVIL_BIN only when those executables are not discoverable. It refuses
+remote RPC URLs. All production modules are real repository artifacts.
+
+Run protocol regressions separately at the repository root:
+
+    forge test
+    python3 -m unittest discover -s scripts/offchain -p 'test_*.py'
+
+The generate command verifies pinned source hashes, compares type strings with
+the normative reference, and regenerates concrete ABIs/models/provenance.
+Verification checks reproducibility, source/API typings, acceptance tests and build.
+The package tarball contains only dist, this README and provenance.json.
+
+## Deployment identity
+
+Pass a trusted, explicitly selected Deployment containing chain ID, config ID,
+deployment block and every required module's address plus Keccak-256 of its
+**complete actual deployed runtime bytes**. Core and registry are required.
+Historical Atoms retain their original chain/Core/config binding; config
+activation is prospective.
+
+The provenance file records source/compiler/ABI and template bytecode digests.
+Template runtimes contain unresolved immutable slots and **cannot** serve as
+deployed-runtime identity hashes. No testnet/mainnet deployment is silently
+selected or authorized.
+
+Reads default to finalized, returning block number/hash and finality policy.
+Providers must support EIP-1898 eth_call/eth_getCode with blockHash and
+requireCanonical; unsupported providers fail. There is no silent latest fallback.
+Choose { blockTag: 'latest' } explicitly on local Anvil. Set maxAgeSeconds when
+freshness is required, or blockNumber for a deliberate historical snapshot.
+The block hash is checked again before returning.
+
+## Explicit transaction flow
+
+    import { createAtpClient } from '@sinera/atp-sdk';
+    import type { CreationInput, Deployment } from '@sinera/atp-sdk';
+
+    const atp = createAtpClient({ publicClient, deployment });
+    const observation = await atp.read.atom(locator);
+    const draft = await atp.prepare.creation(input, payer);
+
+    // Separate explicit ERC-20 approval to the pinned Vault:
+    const approved = await atp.write(
+      await atp.simulate(draft.approval), walletClient,
+    );
+    await atp.waitAndReadback(approved);
+
+    const submitted = await atp.write(
+      await atp.simulate(draft.call), walletClient,
+    );
+    const observed = await atp.waitAndReadback(submitted);
+
+Preparation never signs, approves or broadcasts. The creation helper returns
+typed data, predicted Atom ID, fee snapshot, approval and calldata. Input must
+include exact intent/policies and required signatures/admission proofs.
+To sign before preparing creation, use typedData('AtomIntent', intent,
+{ chainId, verifyingContract: atomCore }). A direct Root Buyer caller may use
+an empty Buyer signature. AcceptanceMode.NONE always needs Seller consent.
+
+Write requires an SDK-created simulation, checks wallet chain/account, repeats
+preflight and checks the wallet again before sending. Simulation uses the same
+canonical snapshot as runtime/config verification. State may still change before
+mining; contracts remain authoritative.
+
+    const call = atp.prepare.call(
+      'AtomCore', 'cancelPending', [locator.atomId], rootAddress,
+    );
+    const simulated = await atp.simulate(call);
+    const submitted = await atp.write(simulated, walletClient);
+    const result = await atp.waitAndReadback(submitted);
+
+The typed facade exposes public lifecycle, inventory, sessions/factory/executor,
+dispute procedure/finalizers, fee claim, receipt and metadata actions.
+It excludes role-admin and module-only consumption/settlement paths and removed
+actions such as settleMutually. Concrete ABIs remain available for separately
+authorized tooling.
+
+read.view(module, method, args) performs a verified typed view. read.atom returns
+only available Core facts; private deadlines/policy history are explicitly
+unavailable. It never derives ATP state from Orders, metadata or the UI clock.
+
+## Delegation and contract wallets
+
+prepareSession, sessionId, executorSalt and predictExecutor support predict →
+root session creation → root clone creation → funding → execution. Session ID
+depends on root epoch/nonce; reconcile SessionCreated if predictions race.
+
+bindExecutor uses the original deployment to verify factory/clone runtime and
+root/operator/Core/token/session/delegate bindings. It returns a deployment
+context pinned to that clone. Use that context for simulation/write/readback
+with fundExecutorCall, prepareExecutorCreation and sweepExecutorCall.
+Funding is separate. Operator triggers the clone; the clone is delegate and
+payer. Executor creation uses an internal exact transient Vault allowance;
+do not send the direct-payer approval action for a clone.
+
+Revocation prevents delegated actions; root sweep remains available. Refunds
+return to Root Buyer and never restore spent counters. Seller acceptance/revision
+spends zero new value; this is not a sales quota. Executor only proxies creation.
+
+ERC-1271 roots/authorities receive the correct digest contexts; root eligibility
+uses its separate ACM-domain proof. Contract signatures are not forced through
+EOA address recovery.
+
+An inner Core call can have a contract-wallet sender. The provider must execute
+from that actual contract; an EOA cannot pretend to be its address. No AA,
+EIP-7702, Privy or gas-sponsorship integration is implied.
+
+## Disputes and reconciliation
+
+canonicalDecisionData reads the actual case, compares its EIP-712 digest with
+the ACM getter and preflights the complete decision with Core.
+prepareConsensusCall checks the exact signer pair and mixed-route submitter.
+prepareAwardCall requires the milestone and canonical two-signature proof.
+Signature validity is evaluated onchain, including current ERC-1271 behavior.
+
+Buyer+Seller remains relayable while a case is live; mixed routes close at Tn.
+Awards become eligible at Tn + 14 days. Filing cannot veto an eligible award.
+There is no terminal disputed timeout. First valid successful finalization wins.
+
+quoteSettlement uses bigint and route-specific normative rounding. Held fees
+and created claims are unpaid obligations until FeeClaimPaid, not cash collection.
+Receipt and metadata remain optional post-final actions.
+
+metadataDigest hashes exact bytes. canonicalMetadataBytes matches the Python
+builder for the supported safe JSON subset, sorted Unicode keys, UTF-8 and
+final LF. Floats, unsafe numbers, invalid surrogates and special objects fail.
+stringifyWire converts bigint to decimal strings with these safe JSON rules;
+structFromWire checks widths and canonical decimal encoding. Publisher assertions
+are separate from Core facts, and metadata URIs are never automatically fetched.
+
+waitAndReadback checks receipt status, actual payload/sender, canonical block,
+trusted emitters and Core readback. It reports included; confirmations and ATP
+FINALIZED are separate concepts. Timeout batches retain each item, partial failure
+and nonterminal case advancement. OUTCOME_UNKNOWN keeps available hash/context.
+Reconcile the transaction and consumedIntent before retry. The SDK never invents
+a new salt or automatically resubmits a purchase.
+
+## Review and commit gate
+
+Actual checkpoint RED/GREEN logs and fix-loop review evidence are under evidence.
+Implementation is prepared locally. Test success is not approval to commit,
+push, merge, publish or promote production.

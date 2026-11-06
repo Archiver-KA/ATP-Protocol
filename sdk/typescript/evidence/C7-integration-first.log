@@ -1,0 +1,83 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/integration/stack.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/integration/stack.test.ts (12 tests | 5 failed) 9713ms
+   × C3 timeout batch keeps partial failures and duplicate entries; pause does not block exits 376ms
+   × C5 mixed consensus route 2 uses exact approval contract and distinct execution submitter 573ms
+   × C5 mixed consensus route 3 uses exact approval contract and distinct execution submitter 549ms
+   × C1/C5 contract-root admission uses its own ACM-context proof and optional receipt needs no receiver hook 924ms
+   × C2 existing Atom reads and settles on snapshotted config after a new config activates 674ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/integration/stack.test.ts > C3 timeout batch keeps partial failures and duplicate entries; pause does not block exits
+AtpError: Predeployment block
+ ❯ observe src/read.ts:28:52
+     26|   const block=await client.getBlock(options.blockNumber!==undefined?{b…
+     27|   if(block.hash===null || block.number===null)throw new AtpError('RPC_…
+     28|   if(block.number<deployment.deploymentBlock)throw new AtpError('STALE…
+       |                                                    ^
+     29|   if(options.maxAgeSeconds!==undefined){
+     30|     uint(options.maxAgeSeconds);
+ ❯ verifyDeployment src/read.ts:59:21
+ ❯ readAtom src/read.ts:89:23
+ ❯ test/integration/stack.test.ts:84:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  test/integration/stack.test.ts > C5 mixed consensus route 2 uses exact approval contract and distinct execution submitter
+ FAIL  test/integration/stack.test.ts > C5 mixed consensus route 3 uses exact approval contract and distinct execution submitter
+AtpError: Predeployment block
+ ❯ observe src/read.ts:28:52
+     26|   const block=await client.getBlock(options.blockNumber!==undefined?{b…
+     27|   if(block.hash===null || block.number===null)throw new AtpError('RPC_…
+     28|   if(block.number<deployment.deploymentBlock)throw new AtpError('STALE…
+       |                                                    ^
+     29|   if(options.maxAgeSeconds!==undefined){
+     30|     uint(options.maxAgeSeconds);
+ ❯ verifyDeployment src/read.ts:59:21
+ ❯ readAtom src/read.ts:89:23
+ ❯ test/integration/stack.test.ts:109:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  test/integration/stack.test.ts > C1/C5 contract-root admission uses its own ACM-context proof and optional receipt needs no receiver hook
+AssertionError: expected '0xa85233C63b9Ee964Add6F2cffe00Fd84eb3…' to be '0xa85233c63b9ee964add6f2cffe00fd84eb3…' // Object.is equality
+
+Expected: "0xa85233c63b9ee964add6f2cffe00fd84eb32338f"
+Received: "0xa85233C63b9Ee964Add6F2cffe00Fd84eb32338f"
+
+ ❯ test/integration/stack.test.ts:179:144
+    177|  if(claim.status!=='prepared')throw new Error('Expected claim');
+    178|  await execute(f,claim.call,wallets[9]);
+    179|  expect(await pc.readContract({address:f.addr.ATPReceipt,abi:abis.ATPR…
+       |                                                                                                                                                ^
+    180| });
+    181|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  test/integration/stack.test.ts > C2 existing Atom reads and settles on snapshotted config after a new config activates
+AtpError: Predeployment block
+ ❯ observe src/read.ts:28:52
+     26|   const block=await client.getBlock(options.blockNumber!==undefined?{b…
+     27|   if(block.hash===null || block.number===null)throw new AtpError('RPC_…
+     28|   if(block.number<deployment.deploymentBlock)throw new AtpError('STALE…
+       |                                                    ^
+     29|   if(options.maxAgeSeconds!==undefined){
+     30|     uint(options.maxAgeSeconds);
+ ❯ verifyDeployment src/read.ts:59:21
+ ❯ test/integration/stack.test.ts:189:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 7 passed (12)
+   Start at  06:27:52
+   Duration  12.10s (transform 558ms, setup 0ms, import 2.11s, tests 9.71s, environment 0ms)
+

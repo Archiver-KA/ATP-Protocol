@@ -1,0 +1,13 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c1-hashing.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  06:11:49
+   Duration  1.04s (transform 417ms, setup 0ms, import 761ms, tests 29ms, environment 0ms)
+

@@ -1,0 +1,9 @@
+No files changed, compilation skipped
+warning[incorrect-shift]: the order of args in a shift operation is incorrect
+    ╭▸ test/receipt/ATPReceipt.t.sol:225:23
+    │
+225 │             value &= (1 << bits) - 1;
+    │                       ━━━━━━━━━
+    │
+    ╰ help: https://book.getfoundry.sh/reference/forge/forge-lint#incorrect-shift
+

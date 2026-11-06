@@ -1,0 +1,13 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/integration/stack.test.ts -t SDK errors preserve
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
+   Start at  06:42:33
+   Duration  2.82s (transform 520ms, setup 0ms, import 1.48s, tests 1.12s, environment 0ms)
+

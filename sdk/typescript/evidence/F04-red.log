@@ -1,0 +1,28 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/f04-build.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/f04-build.test.ts (6 tests | 1 failed) 37ms
+   × F04 derives provenance from actual compiler settings instead of trusting labels 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/f04-build.test.ts > F04 derives provenance from actual compiler settings instead of trusting labels
+Error: F04 not implemented
+ ❯ validateBuildArtifact scripts/build-provenance.mjs:1:62
+      1| export function validateBuildArtifact(_artifact,_name){throw new Error…
+       |                                                              ^
+      2|
+ ❯ test/f04-build.test.ts:6:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 passed (6)
+   Start at  06:52:24
+   Duration  505ms (transform 76ms, setup 0ms, import 112ms, tests 37ms, environment 0ms)
+

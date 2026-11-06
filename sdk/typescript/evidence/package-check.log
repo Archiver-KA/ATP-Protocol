@@ -1,0 +1,10 @@
+
+> @sinera/atp-sdk@0.1.0 check:package
+> npm run build && node scripts/check-package.mjs
+
+
+> @sinera/atp-sdk@0.1.0 build
+> tsc -p tsconfig.json
+
+Isolated ESM consumer passed.
+Tarball, isolated consumer and browser bundle passed: sinera-atp-sdk-0.1.0.tgz

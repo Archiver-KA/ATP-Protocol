@@ -1,0 +1,43 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c4-delegation.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c4-delegation.test.ts (3 tests | 2 failed) 28ms
+   × accepts bounded one-shot and zero execution window 14ms
+   × prepares root session actions, while executor stays selector-limited 6ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c4-delegation.test.ts > accepts bounded one-shot and zero execution window
+Error: C4 not implemented
+ ❯ validateDelegation src/delegation.ts:1:66
+      1| export const validateDelegation=(..._args:unknown[]):any=>{throw new E…
+       |                                                                  ^
+      2|
+ ❯ test/c4-delegation.test.ts:11:69
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/c4-delegation.test.ts > prepares root session actions, while executor stays selector-limited
+Error: Not an allowed public action
+ ❯ requireCondition src/validation.ts:22:25
+     20| export function equalAddress(a: Address, b: Address): boolean { return…
+     21| export function requireCondition(condition: unknown, message: string):…
+     22|   if (!condition) throw new Error(message);
+       |                         ^
+     23| }
+     24|
+ ❯ prepareCall src/transactions.ts:39:3
+ ❯ test/c4-delegation.test.ts:20:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  06:17:30
+   Duration  3.19s (transform 1.70s, setup 0ms, import 2.47s, tests 28ms, environment 0ms)
+

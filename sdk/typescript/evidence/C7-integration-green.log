@@ -1,0 +1,36 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/integration/stack.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/integration/stack.test.ts (12 tests | 2 failed) 14120ms
+   × C5 mixed consensus route 2 uses exact approval contract and distinct execution submitter 1062ms
+   × C5 mixed consensus route 3 uses exact approval contract and distinct execution submitter 900ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/integration/stack.test.ts > C5 mixed consensus route 2 uses exact approval contract and distinct execution submitter
+ FAIL  test/integration/stack.test.ts > C5 mixed consensus route 3 uses exact approval contract and distinct execution submitter
+AssertionError: expected '0x95401dc811bb5740090279Ba06cfA8fcF61…' to be '0x95401dc811bb5740090279ba06cfa8fcf61…' // Object.is equality
+
+Expected: "0x95401dc811bb5740090279ba06cfa8fcf6113778"
+Received: "0x95401dc811bb5740090279Ba06cfA8fcF6113778"
+
+ ❯ test/integration/stack.test.ts:110:76
+    108|  await tx(f.execution,authorityAbi,'execute',[f.addr.AtomCore,call.dat…
+    109|  const atom=await readAtom(pc,f.d,{chainId:31337n,atomCore:f.addr.Atom…
+    110|  expect(atom.receipt.route).toBe(route+5);expect(atom.receipt.finalize…
+       |                                                                            ^
+    111| });
+    112|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 10 passed (12)
+   Start at  06:28:42
+   Duration  18.00s (transform 1.17s, setup 0ms, import 3.60s, tests 14.12s, environment 0ms)
+

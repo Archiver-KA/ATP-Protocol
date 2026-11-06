@@ -1,0 +1,68 @@
+
+ RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+
+ ❯ test/c1-hashing.test.ts (5 tests | 4 failed) 18ms
+     × hashes exact abi-encoded TimePolicy, allowing zero execution 12ms
+     × keeps atom identity separate from typed intent and deployment 1ms
+     × roundtrips two distinct canonical dynamic signature tuples 0ms
+     × quotes ordinary completion and disputed refund from normative integer rules 0ms
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 1 passed (5)
+   Start at  06:59:01
+   Duration  874ms (transform 321ms, setup 0ms, import 642ms, tests 18ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > hashes exact abi-encoded TimePolicy, allowing zero execution
+Error: AtpFeatureDisabledForReplay
+ ❯ hashStruct src/hashing.ts:44:104
+     42|   keccak256(encodeAbiParameters(fields, args));
+     43| const label = (s: string) => keccak256(stringToHex(s));
+     44| export function hashStruct<N extends keyof StructModels>(name: N, inpu…
+       |                                                                                                        ^
+     45| export function typedData<N extends keyof StructModels>(
+     46|   name: N,
+ ❯ test/c1-hashing.test.ts:47:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > keeps atom identity separate from typed intent and deployment
+Error: AtpFeatureDisabledForReplay
+ ❯ atomId src/hashing.ts:63:107
+     61|   return hashTypedData(typedData('AtomIntent', intent, { chainId, veri…
+     62| }
+     63| export function atomId(chainId: bigint, atomCore: Address, rootBuyer: …
+       |                                                                                                           ^
+     64| export function atomKey(chainId: bigint, core: Address, id: Hex): Hex {
+     65|   uint(chainId);
+ ❯ test/c1-hashing.test.ts:63:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > roundtrips two distinct canonical dynamic signature tuples
+Error: AtpFeatureDisabledForReplay
+ ❯ encodeAwardProof src/hashing.ts:178:98
+    176|   ],
+    177| } as const;
+    178| export function encodeAwardProof(pair: readonly [SignerSignature, Sign…
+       |                                                                                                  ^
+    179| export function decodeAwardProof(proof: Hex): readonly [SignerSignatur…
+    180|   hex(proof);
+ ❯ test/c1-hashing.test.ts:78:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/c1-hashing.test.ts > C1 canonical values > quotes ordinary completion and disputed refund from normative integer rules
+Error: AtpFeatureDisabledForReplay
+ ❯ quoteSettlement src/fees.ts:10:11
+      8|   route: number,
+      9|   fee: FeeSnapshot,
+     10| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+       |           ^
+     11|
+ ❯ test/c1-hashing.test.ts:84:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+

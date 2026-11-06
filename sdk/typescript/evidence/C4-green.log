@@ -1,0 +1,13 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c3-transactions.test.ts test/c4-delegation.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+   Start at  06:18:28
+   Duration  1.74s (transform 454ms, setup 0ms, import 1.08s, tests 53ms, environment 0ms)
+

@@ -9,4 +9,5 @@ export * from './transactions.js';
 export * from './delegation.js';
 export * from './disputes.js';
 export * from './metadata.js';
+export * from './client.js';
 export * from './wire.js';

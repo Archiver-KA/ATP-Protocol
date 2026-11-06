@@ -1,0 +1,46 @@
+
+ RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+
+ ❯ test/c0-abi.test.ts (3 tests | 2 failed) 13ms
+     × exposes concrete Core lifecycle absent from IAtomCore 8ms
+     × keeps registry, executor, metadata, receipt and custom errors 2ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  06:58:59
+   Duration  420ms (transform 88ms, setup 0ms, import 114ms, tests 13ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c0-abi.test.ts > C0 concrete ABI and normative schema > exposes concrete Core lifecycle absent from IAtomCore
+AssertionError: expected undefined to be true // Object.is equality
+
+- Expected:
+true
+
++ Received:
+undefined
+
+ ❯ test/c0-abi.test.ts:6:95
+      4| describe('C0 concrete ABI and normative schema', () => {
+      5|   it('exposes concrete Core lifecycle absent from IAtomCore', () => {
+      6|     expect(abis.AtomCore?.some((x) => x.type === 'function' && x.name …
+       |                                                                                               ^
+      7|       true,
+      8|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/c0-abi.test.ts > C0 concrete ABI and normative schema > keeps registry, executor, metadata, receipt and custom errors
+TypeError: actual value must be number or bigint, received "undefined"
+ ❯ test/c0-abi.test.ts:21:34
+     19|       'ATPReceipt',
+     20|     ]) {
+     21|       expect(abis[name]?.length).toBeGreaterThan(0);
+       |                                  ^
+     22|     }
+     23|     expect(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

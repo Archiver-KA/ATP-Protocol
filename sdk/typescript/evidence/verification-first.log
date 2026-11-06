@@ -1,0 +1,30 @@
+
+> @sinera/atp-sdk@0.1.0 verify
+> npm run check:generated && npm run typecheck && npm test && npm run build
+
+
+> @sinera/atp-sdk@0.1.0 check:generated
+> node scripts/generate.mjs --check
+
+Generated artifacts match pinned sources/spec.
+
+> @sinera/atp-sdk@0.1.0 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  8 passed (8)
+      Tests  25 passed (25)
+   Start at  06:28:58
+   Duration  4.58s (transform 636ms, setup 0ms, import 2.72s, tests 127ms, environment 1ms)
+
+
+> @sinera/atp-sdk@0.1.0 build
+> tsc -p tsconfig.json
+

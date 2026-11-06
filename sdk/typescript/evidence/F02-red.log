@@ -1,0 +1,43 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/f02-conformance.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/f02-conformance.test.ts (15 tests | 2 failed) 19ms
+   × F02 normative enum CaseTraceKind has every exact ordinal 4ms
+   × F02 wire codec preserves bigint exactly and rejects unsafe JSON coercion 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/f02-conformance.test.ts > F02 normative enum CaseTraceKind has every exact ordinal
+AssertionError: expected undefined to be defined
+ ❯ test/f02-conformance.test.ts:8:17
+      6| it.each(Object.entries(expected))('F02 normative enum %s has every exa…
+      7|  const actual=(enums as any)[name];
+      8|  expect(actual).toBeDefined();
+       |                 ^
+      9|  fields.forEach((field:string,index:number)=>expect(actual[field]).toB…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/f02-conformance.test.ts > F02 wire codec preserves bigint exactly and rejects unsafe JSON coercion
+AssertionError: expected [Function] to throw an error
+ ❯ test/f02-conformance.test.ts:15:38
+     13|  expect(structFromWire('TimePolicy',JSON.parse(stringifyWire(value))))…
+     14|  for(const item of [NaN,Infinity,1.5,9007199254740992,undefined,()=>0]…
+     15|    expect(()=>stringifyWire({item})).toThrow();
+       |                                      ^
+     16|  }
+     17| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 13 passed (15)
+   Start at  06:33:43
+   Duration  1.01s (transform 416ms, setup 0ms, import 743ms, tests 19ms, environment 0ms)
+
