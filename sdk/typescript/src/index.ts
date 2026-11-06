@@ -5,3 +5,4 @@ export * from './fees.js';
 export * from './constants.js';
 export * from './errors.js';
 export * from './read.js';
+export * from './transactions.js';

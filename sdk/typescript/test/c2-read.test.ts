@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { encodeFunctionResult, decodeFunctionData, keccak256, zeroHash, zeroAddress } from 'viem';
 import { abis } from '../src/generated.js';
 import { verifyDeployment, readAtom, readView } from '../src/read.js';
+import { prepareCall, simulate, waitAndReadback } from '../src/transactions.js';
 import { configId } from '../src/hashing.js';
 const a = (n: number) => ('0x' + n.toString(16).padStart(40, '0')) as any;
 const modules = {
@@ -95,4 +96,27 @@ it('F01 every public typed view verifies runtime identity first', async () => {
       [],
     ),
   ).rejects.toThrow(/runtime/i);
+});
+it('F01 simulation uses the same canonical snapshot as deployment verification', async () => {
+  const { rpc, calls } = mock();
+  rpc.call = async () => {
+    throw new Error('Unpinned latest call is forbidden in this test');
+  };
+  const call = prepareCall(deployment, 'AtomCore', 'cancelPending', [zeroHash], a(5));
+  const result = await simulate(rpc, deployment, call);
+  expect(result.observation.blockHash).toBe(blockHash);
+  const request = calls.find((x) => x.method === 'eth_call' && x.params[0].from === a(5));
+  expect(request.params[1]).toEqual({ blockHash, requireCanonical: true });
+});
+it('F01 receipt timeout keeps typed outcome unknown with the submitted hash', async () => {
+  const { rpc } = mock();
+  rpc.waitForTransactionReceipt = async () => {
+    throw new Error('timeout');
+  };
+  const call = prepareCall(deployment, 'AtomCore', 'cancelPending', [zeroHash], a(5));
+  const submitted: any = { status: 'submitted', hash: zeroHash, call };
+  await expect(waitAndReadback(rpc, deployment, submitted)).rejects.toMatchObject({
+    code: 'OUTCOME_UNKNOWN',
+    details: { hash: zeroHash },
+  });
 });
