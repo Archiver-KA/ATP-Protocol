@@ -1,0 +1,98 @@
+import { expect, it } from 'vitest';
+import { encodeFunctionResult, decodeFunctionData, keccak256, zeroHash, zeroAddress } from 'viem';
+import { abis } from '../src/generated.js';
+import { verifyDeployment, readAtom, readView } from '../src/read.js';
+import { configId } from '../src/hashing.js';
+const a = (n: number) => ('0x' + n.toString(16).padStart(40, '0')) as any;
+const modules = {
+  AtomCore: { address: a(1), runtimeHash: keccak256('0x6000') },
+  ProtocolConfigRegistry: { address: a(2), runtimeHash: keccak256('0x6000') },
+};
+const config = {
+  escrowVault: a(3),
+  assetRegistry: a(4),
+  feePolicy: a(5),
+  settlementEngine: a(6),
+  delegationManager: a(7),
+  arbitrationCaseManager: a(8),
+  authorityProfileHash: ('0x' + '01'.repeat(32)) as any,
+  status: 2,
+};
+const id = configId(97n, a(1), config);
+const deployment = { chainId: 97n, configId: id, modules, deploymentBlock: 1n };
+const blockHash = ('0x' + 'ab'.repeat(32)) as any;
+function mock({ chain = 97, reorg = false, broken = false } = {}) {
+  const calls: any[] = [];
+  const rpc: any = {
+    getChainId: async () => chain,
+    getBlock: async (args: any) => ({
+      number: 10n,
+      hash: reorg && args.blockNumber ? zeroHash : blockHash,
+      timestamp: 1000n,
+    }),
+    request: async (arg: any) => {
+      calls.push(arg);
+      if (broken) throw new Error('provider down');
+      if (arg.method === 'eth_getCode') return '0x6000';
+      const to = arg.params[0].to;
+      const abi = to === a(1) ? abis.AtomCore : abis.ProtocolConfigRegistry;
+      const decoded = decodeFunctionData({ abi, data: arg.params[0].data }) as any;
+      const result =
+        decoded.functionName === 'protocolVersion'
+          ? '2.4.0'
+          : decoded.functionName === 'configRegistry'
+            ? a(2)
+            : decoded.functionName === 'getConfig'
+              ? config
+              : undefined;
+      return encodeFunctionResult({ abi, functionName: decoded.functionName, result } as any);
+    },
+  };
+  return { rpc, calls };
+}
+it('verifies historical config without replacing it with active config', async () => {
+  const { rpc, calls } = mock();
+  const verified = await verifyDeployment(rpc, deployment);
+  expect(verified.config.status).toBe(2);
+  expect(verified.observation.blockHash).toBe(blockHash);
+  expect(calls.every((c) => c.params.at(-1).blockHash === blockHash)).toBe(true);
+  expect(calls.every((c) => c.method === 'eth_call' || c.method === 'eth_getCode')).toBe(true);
+});
+it('rejects wrong chain, reorg and bad runtime', async () => {
+  await expect(verifyDeployment(mock({ chain: 98 }).rpc, deployment)).rejects.toThrow(/chain/i);
+  await expect(verifyDeployment(mock({ reorg: true }).rpc, deployment)).rejects.toThrow(
+    /block|reorg/i,
+  );
+  await expect(
+    verifyDeployment(mock().rpc, {
+      ...deployment,
+      modules: { ...modules, AtomCore: { ...modules.AtomCore, runtimeHash: zeroHash } },
+    }),
+  ).rejects.toThrow(/runtime/i);
+});
+it('never turns RPC failure or wrong locator into nonexistent Atom', async () => {
+  await expect(
+    readAtom(mock({ broken: true }).rpc, deployment, {
+      chainId: 97n,
+      atomCore: a(1),
+      atomId: zeroHash,
+    }),
+  ).rejects.toThrow();
+  await expect(
+    readAtom(mock().rpc, deployment, { chainId: 97n, atomCore: a(9), atomId: zeroHash }),
+  ).rejects.toThrow(/locator|Core/i);
+});
+it('F01 every public typed view verifies runtime identity first', async () => {
+  await expect(
+    readView(
+      mock().rpc,
+      {
+        ...deployment,
+        modules: { ...modules, AtomCore: { ...modules.AtomCore, runtimeHash: zeroHash } },
+      },
+      'AtomCore',
+      'protocolVersion',
+      [],
+    ),
+  ).rejects.toThrow(/runtime/i);
+});
