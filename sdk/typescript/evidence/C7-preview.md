@@ -1,0 +1,3 @@
+# C7 preview
+
+Complete the bound client facade, wire codecs, usage examples, package/consumer verification and reproducible real-contract Anvil tests. Integration deploys the 16 pinned module artifacts plus an explicitly test-only ERC-1271 authority wallet; it never touches a remote chain. Journeys cover direct/revision/cancel/timeout, inventory, delegation/executor, exact consensus/award routes, contract roots, historical config, fee claims and optional projections. Full package imports/typecheck/tarball and existing Foundry/Python regression are required. Remaining findings trigger test-first fix loops before any commit approval.

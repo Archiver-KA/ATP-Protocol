@@ -1,0 +1,15 @@
+{
+  "TimePolicy": "TimePolicy(uint64 acceptanceWindow,uint64 reacceptanceWindow,uint64 executionDuration,uint64 challengeWindow)",
+  "AssetPolicy": "AssetPolicy(bytes32 assetId,uint8 releaseDisposition)",
+  "AuthorityProfile": "AuthorityProfile(address sineraApprovalAuthority,address sineraExecutionAuthority,address caseAuthority,address awardAuthority,bytes32 awardCommitteeHash)",
+  "AuthoritySet": "AuthoritySet(address rootBuyer,address rootSeller,address sineraApprovalAuthority,address sineraExecutionAuthority,address caseAuthority,address awardAuthority,bytes32 awardCommitteeHash)",
+  "ResolutionPolicy": "ResolutionPolicy(uint8 openingMode,bytes32 authorityProfileHash,bytes32 arbitrationAgreementHash,uint64 negotiationWindow)",
+  "SettlementDecision": "SettlementDecision(uint8 outcome,uint16 sellerShareBps,uint256 entitledToBuyer,uint256 consumedForBuyer,uint256 unlockedToSeller,uint256 burned,bytes32 resolutionId)",
+  "FeeSnapshot": "FeeSnapshot(uint8 feeClass,uint16 totalFeeBps,address companyTreasury,address ecosystemTreasury,uint16 disputeFeeBps,uint16 selfSettlementFeeBps,address disputeFeeTreasury)",
+  "AtomIntent": "AtomIntent(bytes32 profileId,address rootBuyer,address rootSeller,address payer,address refundBeneficiary,bytes32 objectRef,uint256 quantity,address settlementToken,uint256 grossValue,uint8 acceptanceMode,uint8 completionMode,bytes32 timePolicyHash,bytes32 assetPolicyHash,bytes32 resolutionPolicyHash,bytes32 expectedFeePolicyHash,bytes32 commercialPolicyHash,bytes32 configId,uint64 intentDeadline,uint256 intentSalt)",
+  "RevisionTerms": "RevisionTerms(uint8 completionMode,uint64 executionDuration,uint64 challengeWindow,uint64 proposalDeadline)",
+  "RootEligibility": "RootEligibility(address atomCore,bytes32 atomId,bytes32 configId,bytes32 intentHash,address rootBuyer,address rootSeller,uint64 validUntil)",
+  "DisputeConsensusApproval": "DisputeConsensusApproval(bytes32 atomId,bytes32 configId,uint64 caseNonce,bytes32 caseGenesisHash,uint8 route,bytes32 decisionHash,bytes32 authoritySetHash,bytes32 resolutionPolicyHash,bytes32 evidenceHash,bytes32 contextHash,uint64 validUntil)",
+  "DisputeAward": "DisputeAward(address atomCore,bytes32 atomId,bytes32 configId,uint64 caseNonce,bytes32 caseGenesisHash,bytes32 decisionHash,bytes32 authorityProfileHash,bytes32 authoritySetHash,bytes32 resolutionPolicyHash,bytes32 evidenceHash,bytes32 contextHash,uint64 validUntil)",
+  "ArbitrationAwardCommittee": "ArbitrationAwardCommittee(address firstMember,address secondMember,address thirdMember,uint256 threshold)"
+}

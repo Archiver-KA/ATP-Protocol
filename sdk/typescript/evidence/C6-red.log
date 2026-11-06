@@ -1,0 +1,41 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c6-metadata.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c6-metadata.test.ts (3 tests | 2 failed) 17ms
+   × matches Python sort_keys UTF-8 and exact trailing LF, even for numeric keys 6ms
+   × validates bytes/parent/RWA bounds without treating assertions as ATP authority 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c6-metadata.test.ts > matches Python sort_keys UTF-8 and exact trailing LF, even for numeric keys
+Error: C6 not implemented
+ ❯ canonicalMetadataBytes src/metadata.ts:1:70
+      1| export const canonicalMetadataBytes=(..._args:unknown[]):any=>{throw n…
+       |                                                                      ^
+      2| export const metadataDigest=canonicalMetadataBytes;
+      3| export const verifyMetadataBytes=canonicalMetadataBytes;
+ ❯ test/c6-metadata.test.ts:9:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/c6-metadata.test.ts > validates bytes/parent/RWA bounds without treating assertions as ATP authority
+Error: C6 not implemented
+ ❯ canonicalMetadataBytes src/metadata.ts:1:70
+      1| export const canonicalMetadataBytes=(..._args:unknown[]):any=>{throw n…
+       |                                                                      ^
+      2| export const metadataDigest=canonicalMetadataBytes;
+      3| export const verifyMetadataBytes=canonicalMetadataBytes;
+ ❯ test/c6-metadata.test.ts:23:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  06:20:56
+   Duration  1.36s (transform 461ms, setup 0ms, import 970ms, tests 17ms, environment 0ms)
+

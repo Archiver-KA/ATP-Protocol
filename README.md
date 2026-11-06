@@ -9,6 +9,12 @@ and metadata commitments.
 
 ## Build and test
 
+The candidate TypeScript SDK lives in [sdk/typescript](sdk/typescript/README.md).
+It provides typed ATP 2.4 ABI/hash/signing helpers, verified reads and explicit
+transaction preparation, simulation and readback. See its README for the
+red/green checkpoint evidence, local Anvil journeys and package verification.
+SDK checks do not change protocol release gates or authorize production use.
+
 Requirements:
 
 - Foundry (`forge` and `cast`).

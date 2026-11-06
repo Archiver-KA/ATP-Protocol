@@ -1,0 +1,9 @@
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  06:59:06
+   Duration  790ms (transform 304ms, setup 0ms, import 581ms, tests 35ms, environment 0ms)
+

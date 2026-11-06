@@ -1,0 +1,3 @@
+# C5 preview — ATP-C05/C20–32; INV-01–15/18/20/25/28–30/36/37
+
+Add actual-case-bound RootEligibility, consensus and award typed data; use exact ACM domain, full decision hash, case nonce/genesis/authority/policy snapshot and strict expiry. Pure capability calculation distinguishes mixed-route Tn cutoff, ongoing Buyer+Seller consensus and award Tn+14d. Add only public Core finalizers and case filing/advance/attest, never manager consume bypass. Consensus validates exact signer pair; award proof uses canonical codec. Signature validity remains evaluated onchain by simulation/execution, including ERC-1271.

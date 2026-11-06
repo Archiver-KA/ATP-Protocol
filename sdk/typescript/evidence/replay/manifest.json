@@ -1,0 +1,113 @@
+{
+  "kind": "feature-ablation replay; chronological original logs are separate",
+  "records": [
+    {
+      "checkpoint": "C0",
+      "test": "test/c0-abi.test.ts",
+      "testSHA256": "c4908803ad68fd9cdedcdf80076425b77a512060244dacec8d64fae84783254d",
+      "sources": {
+        "src/generated.ts": {
+          "greenSHA256": "6753bd5c28b19c6a9f109f86af796bba0bf468e5f6c923338e7e308c3fd6d1ef",
+          "ablatedSHA256": "fcc6059f5280ab6b5c325528e74206c7780cd48ec2299d771e528f0c10ae7233"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C1",
+      "test": "test/c1-hashing.test.ts",
+      "testSHA256": "5e04972f3d37416aeb44bf0ae9558c91014ef81a56a0af42f0e4ccd8b483fe1b",
+      "sources": {
+        "src/hashing.ts": {
+          "greenSHA256": "12a2fe59aff91e0cea15c3324044cb302f37a11ce4d17e64b2ad836256cea7a7",
+          "ablatedSHA256": "48fd3a937a09134356b5d190189b8c7edc09fa7990e327ea8406d11f2c41b863"
+        },
+        "src/fees.ts": {
+          "greenSHA256": "eb9e2c1d035f57dd860cd45fbcb25154cb7c04f8a5ce4e0d4e24398ba4979033",
+          "ablatedSHA256": "e14f24b4250519cdb9975081af8a587bca631436853588e9601b70d6aebc357e"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C2",
+      "test": "test/c2-read.test.ts",
+      "testSHA256": "c2ed9cb29aeba1b4cb73b9fbee37e645f9cd51efbe0a7cdef728c29bf7874a7a",
+      "sources": {
+        "src/read.ts": {
+          "greenSHA256": "6eb56da5ee34913b6e704a45497100faa5e44afe196e4b528d1ea8c83760c71c",
+          "ablatedSHA256": "ed9937d565460f102d84302a65ca4db311f57e7a394ac30a6d781b40cedf95b3"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C3",
+      "test": "test/c3-transactions.test.ts",
+      "testSHA256": "e19c66856b879adafdc525441d01ceb8856f1319cf4c88a770bd6f4c5dfa48df",
+      "sources": {
+        "src/transactions.ts": {
+          "greenSHA256": "61992ce2a3187bff5da486d2d0fbe95dbfd0a1d59819bc6be4b5d4b2fe0a696c",
+          "ablatedSHA256": "3836a9d6194712a57b8b22f0d94c412cd70e0863af57e996f5d12181780b6ce7"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C4",
+      "test": "test/c4-delegation.test.ts",
+      "testSHA256": "a4755924e5557cd15a017128e506e80a357c057ffe88a433b6ed68b456dac1b2",
+      "sources": {
+        "src/delegation.ts": {
+          "greenSHA256": "bd5d24f31b924218f2603d5de726e5228324657e0d06d8464846a46ac61280a3",
+          "ablatedSHA256": "cd0d8af45041e42b43bfec8c78c66ad4e9b93f147ce0c10872b71beeb8bafd92"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C5",
+      "test": "test/c5-disputes.test.ts",
+      "testSHA256": "95c7811ce4eea42423b7dc136f64a0ae380b7f56a6a87b5119ee057415f50fbd",
+      "sources": {
+        "src/disputes.ts": {
+          "greenSHA256": "4add3b704417778d6f15a0013054341f1e80cde16b15df0370b010fa7e1ddbfa",
+          "ablatedSHA256": "43da5147e26813076957d2f8b6363ca2ac9585883bc9e47767d8b654e0a276b3"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C6",
+      "test": "test/c6-metadata.test.ts",
+      "testSHA256": "1a797dcea951f0e0e44fc42e2e5be468d35a9519db3e37fa327663f5cef9bf31",
+      "sources": {
+        "src/metadata.ts": {
+          "greenSHA256": "66370bedaca8cecce5c785cc1622f17b4ef9f99178529ed681dd2443c558eeab",
+          "ablatedSHA256": "88c0cda45b0e49f40e2aac40c572ee4d15d9afecf56e45e9c8931048796b09a4"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    },
+    {
+      "checkpoint": "C7",
+      "test": "test/c7-client.test.ts",
+      "testSHA256": "c800d0ed92c072b6d769f9f7f53a137f0738e27d969e7a6dada7e13dd18101f0",
+      "sources": {
+        "src/client.ts": {
+          "greenSHA256": "262181a99e48eb480ee3dd6818328f9d9ef985c9caa572a81e56486de432866c",
+          "ablatedSHA256": "6c000e27b56d5301fea592d6fc77de951da7707da3a81ceed5c13eb84d9edabf"
+        }
+      },
+      "ablatedExit": 1,
+      "currentExit": 0
+    }
+  ]
+}

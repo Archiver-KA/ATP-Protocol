@@ -9,6 +9,14 @@
 !/script/
 !/scripts/
 !/lib/
+!/sdk/
+/sdk/*
+!/sdk/typescript/
+!/.github/
+/.github/*
+!/.github/workflows/
+/.github/workflows/*
+!/.github/workflows/atp-sdk.yml
 
 # Keep only the offchain implementation and its tests.
 /scripts/*
@@ -41,6 +49,7 @@
 *.ppt
 *.pptx
 !/README.md
+!/sdk/typescript/**/*.md
 
 # Local secrets and generated files must never be committed.
 .env

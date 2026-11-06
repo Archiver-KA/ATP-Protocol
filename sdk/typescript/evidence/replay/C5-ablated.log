@@ -1,0 +1,41 @@
+
+ RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+
+ ❯ test/c5-disputes.test.ts (3 tests | 2 failed) 12ms
+   × cuts mixed routes at Tn even when phase is stale; award has no terminal timeout 5ms
+   × binds approval to ACM and full case genesis, while award has no consensus route 1ms
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed (3)
+   Start at  06:59:12
+   Duration  903ms (transform 370ms, setup 0ms, import 683ms, tests 12ms, environment 0ms)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c5-disputes.test.ts > cuts mixed routes at Tn even when phase is stale; award has no terminal timeout
+Error: AtpFeatureDisabledForReplay
+ ❯ caseCapabilities src/disputes.ts:24:77
+     22|   validUntil: bigint;
+     23| };
+     24| export function caseCapabilities(summary: CaseSummary, now: bigint) { …
+       |                                                                             ^
+     25| function validatePackage(
+     26|   deployment: Deployment,
+ ❯ test/c5-disputes.test.ts:42:10
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/c5-disputes.test.ts > binds approval to ACM and full case genesis, while award has no consensus route
+Error: AtpFeatureDisabledForReplay
+ ❯ consensusTypedData src/disputes.ts:54:11
+     52|   pkg: DecisionPackage,
+     53|   now: bigint,
+     54| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+       |           ^
+     55| export function awardTypedData(
+     56|   deployment: Deployment,
+ ❯ test/c5-disputes.test.ts:58:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+

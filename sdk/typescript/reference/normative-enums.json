@@ -1,0 +1,95 @@
+{
+  "AtomState": [
+    "PENDING_ACCEPTANCE",
+    "PENDING_REACCEPTANCE",
+    "ACTIVE",
+    "DISPUTED",
+    "FINALIZED"
+  ],
+  "TerminalOutcome": [
+    "NONE",
+    "RELEASE",
+    "REFUND",
+    "SPLIT",
+    "CANCELLED",
+    "EXPIRED"
+  ],
+  "CompletionMode": [
+    "ROOT_ONLY",
+    "ROOT_OR_DELEGATE",
+    "TIMEOUT_ONLY"
+  ],
+  "AcceptanceMode": [
+    "NONE",
+    "SELLER"
+  ],
+  "DisputeOpeningMode": [
+    "UNSET",
+    "DISABLED",
+    "EITHER_ROOT"
+  ],
+  "AssetDisposition": [
+    "NONE",
+    "ENTITLE_BUYER",
+    "CONSUME_BUYER",
+    "UNLOCK_SELLER",
+    "BURN"
+  ],
+  "FeeClass": [
+    "NONE",
+    "SIN",
+    "SUPPORTED_STABLECOIN"
+  ],
+  "ConfigStatus": [
+    "NONE",
+    "ACTIVE",
+    "SETTLE_ONLY",
+    "RETIRED"
+  ],
+  "DelegationLifetime": [
+    "ONE_SHOT",
+    "UNTIL_TIMESTAMP",
+    "NO_EXPIRY"
+  ],
+  "CasePhase": [
+    "NONE",
+    "NEGOTIATION",
+    "ARBITRATION",
+    "CONSUMED"
+  ],
+  "DecisionSource": [
+    "NONE",
+    "BUYER_SELLER",
+    "SINERA_BUYER",
+    "SINERA_SELLER",
+    "ARBITRATION_AWARD"
+  ],
+  "ConsensusRoute": [
+    "UNSET",
+    "BUYER_SELLER",
+    "SINERA_BUYER",
+    "SINERA_SELLER"
+  ],
+  "CaseTraceKind": [
+    "NONE",
+    "CASE_OPENED",
+    "NEGOTIATION_EXPIRED",
+    "BUYER_FILING_RECORDED",
+    "SELLER_FILING_RECORDED",
+    "FILING_ATTESTED",
+    "CONSENSUS_CONSUMED",
+    "AWARD_CONSUMED"
+  ],
+  "FinalizationRoute": [
+    "NONE",
+    "BUYER_COMPLETION_ROOT",
+    "BUYER_COMPLETION_DELEGATE",
+    "ACTIVE_TIMEOUT",
+    "CANCELLED",
+    "EXPIRED",
+    "DISPUTE_BUYER_SELLER",
+    "DISPUTE_SINERA_BUYER",
+    "DISPUTE_SINERA_SELLER",
+    "DISPUTE_ARBITRATION_AWARD"
+  ]
+}

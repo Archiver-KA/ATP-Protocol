@@ -1,0 +1,28 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c7-client.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c7-client.test.ts (1 test | 1 failed) 21ms
+   × binds explicit read/prepare/simulate/write without invoking a provider at import or construction 20ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c7-client.test.ts > binds explicit read/prepare/simulate/write without invoking a provider at import or construction
+Error: C7 not implemented
+ ❯ createAtpClient src/client.ts:1:63
+      1| export const createAtpClient=(..._args:unknown[]):any=>{throw new Erro…
+       |                                                               ^
+      2|
+ ❯ test/c7-client.test.ts:7:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  06:24:09
+   Duration  1.71s (transform 71ms, setup 0ms, import 729ms, tests 21ms, environment 0ms)
+

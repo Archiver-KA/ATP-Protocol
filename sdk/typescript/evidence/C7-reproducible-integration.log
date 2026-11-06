@@ -1,0 +1,18 @@
+
+> @sinera/atp-sdk@0.1.0 test:integration
+> node scripts/run-integration.mjs
+
+Compiler run successful. Artifact(s) can be found in directory "test/artifacts".
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/integration/stack.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  13 passed (13)
+   Start at  06:54:42
+   Duration  11.42s (transform 350ms, setup 0ms, import 1.33s, tests 9.92s, environment 0ms)
+

@@ -1,0 +1,12 @@
+
+> @sinera/atp-sdk@0.1.0 test:replay
+> node scripts/replay-tdd.mjs
+
+C0: ablated RED, current GREEN
+C1: ablated RED, current GREEN
+C2: ablated RED, current GREEN
+C3: ablated RED, current GREEN
+C4: ablated RED, current GREEN
+C5: ablated RED, current GREEN
+C6: ablated RED, current GREEN
+C7: ablated RED, current GREEN

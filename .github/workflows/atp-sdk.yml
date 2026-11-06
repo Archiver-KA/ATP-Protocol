@@ -1,0 +1,58 @@
+name: ATP SDK verification
+on:
+  push:
+    paths:
+      - "src/**"
+      - "test/**"
+      - "lib/**"
+      - "foundry.toml"
+      - "remappings.txt"
+      - "scripts/offchain/**"
+      - "sdk/typescript/**"
+      - ".github/workflows/atp-sdk.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "test/**"
+      - "lib/**"
+      - "foundry.toml"
+      - "remappings.txt"
+      - "scripts/offchain/**"
+      - "sdk/typescript/**"
+      - ".github/workflows/atp-sdk.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: sdk/typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+      - name: Build pinned contracts
+        working-directory: .
+        run: forge build --sizes --skip test --skip script
+      - run: npm ci
+      - run: npm run verify
+      - run: npm run test:replay
+      - run: npm run test:integration
+      - run: npm run check:package
+      - name: Protocol regression
+        working-directory: .
+        env:
+          FOUNDRY_PROFILE: ci
+        run: forge test
+      - name: Python metadata regression
+        working-directory: .
+        run: python3 -m unittest discover -s scripts/offchain -p 'test_*.py'

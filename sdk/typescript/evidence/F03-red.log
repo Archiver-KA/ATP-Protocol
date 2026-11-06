@@ -1,0 +1,289 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/f03-provenance.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/f03-provenance.test.ts (16 tests | 16 failed) 157ms
+   × F03 AtomCore provenance hashes bytecode bytes, not its hex text 48ms
+   × F03 IntentValidator provenance hashes bytecode bytes, not its hex text 19ms
+   × F03 ProtocolConfigRegistry provenance hashes bytecode bytes, not its hex text 3ms
+   × F03 AssetRegistry provenance hashes bytecode bytes, not its hex text 6ms
+   × F03 EscrowVault provenance hashes bytecode bytes, not its hex text 7ms
+   × F03 SettlementFeePolicy provenance hashes bytecode bytes, not its hex text 4ms
+   × F03 SettlementEngine provenance hashes bytecode bytes, not its hex text 7ms
+   × F03 DelegationManager provenance hashes bytecode bytes, not its hex text 6ms
+   × F03 SessionExecutor provenance hashes bytecode bytes, not its hex text 6ms
+   × F03 SessionExecutorFactory provenance hashes bytecode bytes, not its hex text 11ms
+   × F03 ArbitrationCaseManager provenance hashes bytecode bytes, not its hex text 13ms
+   × F03 ArbitrationAwardAuthority provenance hashes bytecode bytes, not its hex text 1ms
+   × F03 TimeExecutor provenance hashes bytecode bytes, not its hex text 1ms
+   × F03 ATPReceipt provenance hashes bytecode bytes, not its hex text 7ms
+   × F03 ATPMetadataRegistry provenance hashes bytecode bytes, not its hex text 15ms
+   × F03 SIN provenance hashes bytecode bytes, not its hex text 2ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 AtomCore provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'b19ca7a739c29332dc3c9f6fdfd89c4cce2e0…' to be '87293378456f57d878ddcea0fdb5fefc0126f…' // Object.is equality
+
+Expected: "87293378456f57d878ddcea0fdb5fefc0126f23fcb9ee5756eef4a48a6687325"
+Received: "b19ca7a739c29332dc3c9f6fdfd89c4cce2e07bebefe25fafd03db711ddb49a5"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 IntentValidator provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'a82e6461f5823b79842c88bfb905777661d4b…' to be 'a2eac6037ce3ea516ad7ba7bc0518c6bd92bd…' // Object.is equality
+
+Expected: "a2eac6037ce3ea516ad7ba7bc0518c6bd92bdf1b3b3090e2d1ff605455ac0198"
+Received: "a82e6461f5823b79842c88bfb905777661d4b116b03bc146251392f9fa844ac4"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ProtocolConfigRegistry provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'c47ff8f22c54b8e30bf5ea8ea011c48b8cafd…' to be '9d2c995c709c57d22b7ff6d7af799862d2f91…' // Object.is equality
+
+Expected: "9d2c995c709c57d22b7ff6d7af799862d2f9145c8b30bb8f526933ec6eb16f30"
+Received: "c47ff8f22c54b8e30bf5ea8ea011c48b8cafd0b1d1a61219438b03a28e4a1fb0"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 AssetRegistry provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '72c00a28d51bcf7e4095ac04284ea812e3d7a…' to be 'b43662006739120bfd8d73de7b52d4a9c5211…' // Object.is equality
+
+Expected: "b43662006739120bfd8d73de7b52d4a9c521122aa83772fd8a7dcae227c14523"
+Received: "72c00a28d51bcf7e4095ac04284ea812e3d7a173897b429a4f748060327b94c8"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 EscrowVault provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'edb6652c0b4b354cbdf6d1370e223c7d3b693…' to be 'f8047c88660cfbba31ce6df0e27ef5240a5c0…' // Object.is equality
+
+Expected: "f8047c88660cfbba31ce6df0e27ef5240a5c056e0ffdccb02f55b0b6b6e9da5b"
+Received: "edb6652c0b4b354cbdf6d1370e223c7d3b693ee156056b1c174fcb7c59f0e1d2"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SettlementFeePolicy provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '772a5fb02c2c06a5a5ab4e11f803aa51ae01c…' to be '7b95acd42721b0648146629866e6f1244d29e…' // Object.is equality
+
+Expected: "7b95acd42721b0648146629866e6f1244d29e9797009ccb6b85ae0ce72ee6aa0"
+Received: "772a5fb02c2c06a5a5ab4e11f803aa51ae01c667a7b68da0c1b28ddd92fb1429"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SettlementEngine provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'dd3af4009d222dba8a73ac7a3aa28828793d3…' to be 'ed0dabd7e60cce8bcfc80eb117f647b297253…' // Object.is equality
+
+Expected: "ed0dabd7e60cce8bcfc80eb117f647b29725381cb2242cfbfb88e99315990a5c"
+Received: "dd3af4009d222dba8a73ac7a3aa28828793d3d1a2a50226a4b0d4c41c0b3e048"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 DelegationManager provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'a00915448bcdc76aa2937f76a3272222f08b1…' to be '2ac8f46926ffffc4c33e90d562f593d2c4195…' // Object.is equality
+
+Expected: "2ac8f46926ffffc4c33e90d562f593d2c4195fd3e91c7280be2715586bfa9bc8"
+Received: "a00915448bcdc76aa2937f76a3272222f08b1efbbf0f60247eb8035fd5d652e0"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SessionExecutor provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '52e314edb82813f779ce9a96c094d028eb7ef…' to be '38f0aba0b28c9560ce61899a55999ba2d216d…' // Object.is equality
+
+Expected: "38f0aba0b28c9560ce61899a55999ba2d216dcb5ba25bd5288c48d5d9e00684e"
+Received: "52e314edb82813f779ce9a96c094d028eb7ef6646431fda85ecc0b8e534ec5e2"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SessionExecutorFactory provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'a55f1bb5c717ba9d36efd553a1b6a3ed5f128…' to be '0347a6c32801cc0872029e97ac1e1ce9336c3…' // Object.is equality
+
+Expected: "0347a6c32801cc0872029e97ac1e1ce9336c36c560a4c370beade44aa1fad823"
+Received: "a55f1bb5c717ba9d36efd553a1b6a3ed5f12810ea2ccac2af3e4c1bc414b9104"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ArbitrationCaseManager provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '22c15285def9b15df45c53a3d6f0b0d5bca86…' to be '3060e51aa6982e4deabe42ac935a20c187679…' // Object.is equality
+
+Expected: "3060e51aa6982e4deabe42ac935a20c187679ce8ac44618e2613d60ef53e9907"
+Received: "22c15285def9b15df45c53a3d6f0b0d5bca86e959892eacc0beb1335432f18af"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ArbitrationAwardAuthority provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '3162e2e86c804e761f7f6921d50c81fb9ac8f…' to be '19f77d676273ad2293197c1e0ec3f3980526c…' // Object.is equality
+
+Expected: "19f77d676273ad2293197c1e0ec3f3980526c473239e0faf47650ed26125e1c0"
+Received: "3162e2e86c804e761f7f6921d50c81fb9ac8f4346143e5cc136abbb3dd9710ac"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 TimeExecutor provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '650fb7ac6b683098aecf99cf2e8c397e768ef…' to be 'da7b48825f58168853b3e3a6009e5d90a8a3f…' // Object.is equality
+
+Expected: "da7b48825f58168853b3e3a6009e5d90a8a3f40f3cff4687103a5d5c1f365a12"
+Received: "650fb7ac6b683098aecf99cf2e8c397e768ef0f77c5dd41a04956387d2020080"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ATPReceipt provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '3c5d642123207e3cf612e65422a9a89886ce1…' to be 'd664d419fb5565d2f1e8ff8e8a5e46cd8c2c6…' // Object.is equality
+
+Expected: "d664d419fb5565d2f1e8ff8e8a5e46cd8c2c69a43d439f31644f9fe740ee1894"
+Received: "3c5d642123207e3cf612e65422a9a89886ce1eb4598cade92e4b66ebefea44d1"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ATPMetadataRegistry provenance hashes bytecode bytes, not its hex text
+AssertionError: expected 'b1a37aa7ad22f27331bd8b697914283d04f40…' to be '51bcfd80556d14ab0d9bea37ecc6e31bfd07d…' // Object.is equality
+
+Expected: "51bcfd80556d14ab0d9bea37ecc6e31bfd07d1b75da887d82c25e626109e0485"
+Received: "b1a37aa7ad22f27331bd8b697914283d04f4089d328000902a1e3a0c72dedb56"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/16]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SIN provenance hashes bytecode bytes, not its hex text
+AssertionError: expected '7de3eb6378395a8d1a0ac0bf694a895840ca1…' to be 'dbb1d57f5fc6387f86de326818238421382f1…' // Object.is equality
+
+Expected: "dbb1d57f5fc6387f86de326818238421382f12dd16e9b1e410220d99a6d62d26"
+Received: "7de3eb6378395a8d1a0ac0bf694a895840ca1487ed1388a47bbe0d65dd257d38"
+
+ ❯ test/f03-provenance.test.ts:8:60
+      6|  const artifact=JSON.parse(readFileSync('../../out/'+name+'.sol/'+name…
+      7|  const sha=(hex:string)=>createHash('sha256').update(Buffer.from(hex.r…
+      8|  expect(provenance.artifacts[name].creationBytecodeSHA256).toBe(sha(ar…
+       |                                                            ^
+      9|  expect(provenance.artifacts[name].templateRuntimeSHA256).toBe(sha(art…
+     10| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/16]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  16 failed (16)
+   Start at  06:35:31
+   Duration  724ms (transform 59ms, setup 0ms, import 102ms, tests 157ms, environment 0ms)
+

@@ -1,0 +1,106 @@
+export enum AtomState {
+  PENDING_ACCEPTANCE,
+  PENDING_REACCEPTANCE,
+  ACTIVE,
+  DISPUTED,
+  FINALIZED,
+}
+export enum TerminalOutcome {
+  NONE,
+  RELEASE,
+  REFUND,
+  SPLIT,
+  CANCELLED,
+  EXPIRED,
+}
+export enum CompletionMode {
+  ROOT_ONLY,
+  ROOT_OR_DELEGATE,
+  TIMEOUT_ONLY,
+}
+export enum AcceptanceMode {
+  NONE,
+  SELLER,
+}
+export enum DisputeOpeningMode {
+  UNSET,
+  DISABLED,
+  EITHER_ROOT,
+}
+export enum AssetDisposition {
+  NONE,
+  ENTITLE_BUYER,
+  CONSUME_BUYER,
+  UNLOCK_SELLER,
+  BURN,
+}
+export enum FeeClass {
+  NONE,
+  SIN,
+  SUPPORTED_STABLECOIN,
+}
+export enum ConfigStatus {
+  NONE,
+  ACTIVE,
+  SETTLE_ONLY,
+  RETIRED,
+}
+export enum DelegationLifetime {
+  ONE_SHOT,
+  UNTIL_TIMESTAMP,
+  NO_EXPIRY,
+}
+export enum CasePhase {
+  NONE,
+  NEGOTIATION,
+  ARBITRATION,
+  CONSUMED,
+}
+export enum ConsensusRoute {
+  UNSET,
+  BUYER_SELLER,
+  SINERA_BUYER,
+  SINERA_SELLER,
+}
+export enum DecisionSource {
+  NONE,
+  BUYER_SELLER,
+  SINERA_BUYER,
+  SINERA_SELLER,
+  ARBITRATION_AWARD,
+}
+export enum CaseTraceKind {
+  NONE,
+  CASE_OPENED,
+  NEGOTIATION_EXPIRED,
+  BUYER_FILING_RECORDED,
+  SELLER_FILING_RECORDED,
+  FILING_ATTESTED,
+  CONSENSUS_CONSUMED,
+  AWARD_CONSUMED,
+}
+export enum FinalizationRoute {
+  NONE,
+  BUYER_COMPLETION_ROOT,
+  BUYER_COMPLETION_DELEGATE,
+  ACTIVE_TIMEOUT,
+  CANCELLED,
+  EXPIRED,
+  DISPUTE_BUYER_SELLER,
+  DISPUTE_SINERA_BUYER,
+  DISPUTE_SINERA_SELLER,
+  DISPUTE_ARBITRATION_AWARD,
+}
+export enum FeeKind {
+  COMPANY,
+  ECOSYSTEM,
+  DISPUTE,
+}
+export const Actions = {
+  BUY_CREATE_AND_ESCROW: 1n,
+  SELL_ACCEPT_ORIGINAL: 2n,
+  SELL_PROPOSE_REVISION: 4n,
+  BUY_REACCEPT_TERMS: 8n,
+  BUY_CONFIRM_COMPLETION: 16n,
+} as const;
+export const FILING_WINDOW = 14n * 86400n;

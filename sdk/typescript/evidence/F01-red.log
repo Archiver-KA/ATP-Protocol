@@ -1,0 +1,94 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c2-read.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c2-read.test.ts (6 tests | 3 failed) 44ms
+   × F01 every public typed view verifies runtime identity first 13ms
+   × F01 simulation uses the same canonical snapshot as deployment verification 5ms
+   × F01 receipt timeout keeps typed outcome unknown with the submitted hash 3ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c2-read.test.ts > F01 every public typed view verifies runtime identity first
+AssertionError: promise resolved "{ value: '2.4.0', …(1) }" instead of rejecting
+
+- Expected
++ Received
+
+- Error {
+-   "message": "rejected promise",
++ {
++   "observation": {
++     "blockHash": "0xabababababababababababababababababababababababababababababababab",
++     "blockNumber": 10n,
++     "chainId": 97n,
++     "finality": "finalized",
++     "observedAt": "2026-11-05T06:31:11.798Z",
++     "timestamp": 1000n,
++   },
++   "value": "2.4.0",
+  }
+
+ ❯ test/c2-read.test.ts:44:157
+     42| });
+     43| it('F01 every public typed view verifies runtime identity first',async…
+     44|  await expect(readView(mock().rpc,{...deployment,modules:{...modules,A…
+       |                                                                                                                                                             ^
+     45| });
+     46| it('F01 simulation uses the same canonical snapshot as deployment veri…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/c2-read.test.ts > F01 simulation uses the same canonical snapshot as deployment verification
+AtpError: Unpinned latest call is forbidden in this test
+ ❯ asAtpError src/errors.ts:27:10
+     25|     current=e.cause;
+     26|   }
+     27|   return new AtpError('RPC_ERROR',error instanceof Error?error.message…
+       |          ^
+     28| }
+     29|
+ ❯ simulate src/transactions.ts:102:23
+ ❯ test/c2-read.test.ts:50:15
+
+Caused by: Error: Unpinned latest call is forbidden in this test
+ ❯ Object.rpc.call test/c2-read.test.ts:48:27
+ ❯ simulate src/transactions.ts:95:33
+ ❯ test/c2-read.test.ts:50:15
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/c2-read.test.ts > F01 receipt timeout keeps typed outcome unknown with the submitted hash
+AssertionError: expected Error: timeout to match object { code: 'OUTCOME_UNKNOWN', …(1) }
+
+- Expected
++ Received
+
+- {
+-   "code": "OUTCOME_UNKNOWN",
+-   "details": {
+-     "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+-   },
++ Error {
++   "message": "timeout",
+  }
+
+ ❯ test/c2-read.test.ts:59:57
+     57|  const call=prepareCall(deployment,'AtomCore','cancelPending',[zeroHas…
+     58|  const submitted:any={status:'submitted',hash:zeroHash,call};
+     59|  await expect(waitAndReadback(rpc,deployment,submitted)).rejects.toMat…
+       |                                                         ^
+     60| });
+     61|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 3 passed (6)
+   Start at  06:31:10
+   Duration  1.21s (transform 471ms, setup 0ms, import 876ms, tests 44ms, environment 0ms)
+

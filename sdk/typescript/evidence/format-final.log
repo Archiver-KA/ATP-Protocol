@@ -1,0 +1,6 @@
+
+> @sinera/atp-sdk@0.1.0 format:check
+> prettier --check src test scripts examples docs *.json *.ts README.md
+
+Checking formatting...
+All matched files use Prettier code style!

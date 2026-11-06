@@ -1,0 +1,13 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/f03-provenance.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  06:36:05
+   Duration  353ms (transform 30ms, setup 0ms, import 64ms, tests 25ms, environment 0ms)
+

@@ -1,0 +1,69 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c2-read.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c2-read.test.ts (3 tests | 3 failed) 14ms
+   × verifies historical config without replacing it with active config 6ms
+   × rejects wrong chain, reorg and bad runtime 5ms
+   × never turns RPC failure or wrong locator into nonexistent Atom 2ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c2-read.test.ts > verifies historical config without replacing it with active config
+Error: C2 not implemented
+ ❯ verifyDeployment src/read.ts:1:86
+      1| export const verifyDeployment = async (..._args: unknown[]): Promise<a…
+       |                                                                                      ^
+      2| export const readAtom = verifyDeployment;
+      3|
+ ❯ test/c2-read.test.ts:27:48
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/c2-read.test.ts > rejects wrong chain, reorg and bad runtime
+AssertionError: expected [Function] to throw error matching /chain/i but got 'C2 not implemented'
+
+- Expected:
+/chain/i
+
++ Received:
+"C2 not implemented"
+
+ ❯ test/c2-read.test.ts:34:65
+     32| });
+     33| it('rejects wrong chain, reorg and bad runtime',async()=>{
+     34|  await expect(verifyDeployment(mock({chain:98}).rpc,deployment)).rejec…
+       |                                                                 ^
+     35|  await expect(verifyDeployment(mock({reorg:true}).rpc,deployment)).rej…
+     36|  await expect(verifyDeployment(mock().rpc,{...deployment,modules:{...m…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/c2-read.test.ts > never turns RPC failure or wrong locator into nonexistent Atom
+AssertionError: expected [Function] to throw error matching /locator|Core/i but got 'C2 not implemented'
+
+- Expected:
+/locator|Core/i
+
++ Received:
+"C2 not implemented"
+
+ ❯ test/c2-read.test.ts:40:91
+     38| it('never turns RPC failure or wrong locator into nonexistent Atom',as…
+     39|  await expect(readAtom(mock({broken:true}).rpc,deployment,{chainId:97n…
+     40|  await expect(readAtom(mock().rpc,deployment,{chainId:97n,atomCore:a(9…
+       |                                                                                           ^
+     41| });
+     42|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  06:12:47
+   Duration  963ms (transform 406ms, setup 0ms, import 713ms, tests 14ms, environment 0ms)
+

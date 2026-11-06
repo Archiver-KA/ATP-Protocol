@@ -1,0 +1,73 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run test/c3-transactions.test.ts
+
+
+ RUN  v4.1.9 /workspace/atp-sdk-research/source/sdk/typescript
+
+ ❯ test/c3-transactions.test.ts (4 tests | 4 failed) 34ms
+   × prepares exact caller/calldata without signing or sending 14ms
+   × blocks internal and administrative entrypoints 13ms
+   × approves only the exact config-bound Vault and exact amount 1ms
+   × reports batch items separately, including successful nonterminal progress 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/c3-transactions.test.ts > prepares exact caller/calldata without signing or sending
+Error: C3 not implemented
+ ❯ prepareCall src/transactions.ts:1:59
+      1| export const prepareCall=(..._args:unknown[]):any=>{throw new Error('C…
+       |                                                           ^
+      2| export const approvalCall=prepareCall;
+      3| export const decodeEvents=prepareCall;
+ ❯ test/c3-transactions.test.ts:10:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > blocks internal and administrative entrypoints
+AssertionError: expected [Function] to throw error matching /public|allowed/i but got 'C3 not implemented'
+
+- Expected:
+/public|allowed/i
+
++ Received:
+"C3 not implemented"
+
+ ❯ test/c3-transactions.test.ts:16:69
+     14| });
+     15| it('blocks internal and administrative entrypoints',()=>{
+     16|  expect(()=>prepareCall(deployment,'EscrowVault','settle',[],a(5))).to…
+       |                                                                     ^
+     17|  expect(()=>prepareCall(deployment,'AtomCore','unpauseCreation',[],a(5…
+     18| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > approves only the exact config-bound Vault and exact amount
+Error: C3 not implemented
+ ❯ prepareCall src/transactions.ts:1:59
+      1| export const prepareCall=(..._args:unknown[]):any=>{throw new Error('C…
+       |                                                           ^
+      2| export const approvalCall=prepareCall;
+      3| export const decodeEvents=prepareCall;
+ ❯ test/c3-transactions.test.ts:20:13
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  test/c3-transactions.test.ts > reports batch items separately, including successful nonterminal progress
+Error: C3 not implemented
+ ❯ prepareCall src/transactions.ts:1:59
+      1| export const prepareCall=(..._args:unknown[]):any=>{throw new Error('C…
+       |                                                           ^
+      2| export const approvalCall=prepareCall;
+      3| export const decodeEvents=prepareCall;
+ ❯ test/c3-transactions.test.ts:28:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  06:15:00
+   Duration  1.33s (transform 555ms, setup 0ms, import 950ms, tests 34ms, environment 0ms)
+
