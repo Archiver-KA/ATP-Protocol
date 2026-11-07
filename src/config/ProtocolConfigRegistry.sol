@@ -271,9 +271,10 @@ contract ProtocolConfigRegistry is AccessControl, IProtocolConfigRegistry, IProt
                 || profile.awardAuthority == profile.sineraApprovalAuthority
                 || profile.awardAuthority == profile.sineraExecutionAuthority
                 || profile.awardAuthority == profile.caseAuthority
-                || profile.sineraApprovalAuthority.code.length == 0
-                || profile.sineraExecutionAuthority.code.length == 0
-                || profile.caseAuthority.code.length == 0 || profile.awardAuthority.code.length == 0
+                || !_isValidAuthority(profile.sineraApprovalAuthority)
+                || !_isValidAuthority(profile.sineraExecutionAuthority)
+                || !_isValidAuthority(profile.caseAuthority)
+                || !_isValidAuthority(profile.awardAuthority)
         ) revert InvalidAuthorityProfile(config.authorityProfileHash);
 
         _validateAwardCommittee(profile, config.authorityProfileHash);
@@ -319,6 +320,25 @@ contract ProtocolConfigRegistry is AccessControl, IProtocolConfigRegistry, IProt
             computedCommitteeHash != profile.awardCommitteeHash
                 || authority.committeeHash() != computedCommitteeHash
         ) revert InvalidAuthorityProfile(profileHash);
+    }
+
+    /// @notice Checks if an address is a valid authority contract (not an EIP-7702 delegated EOA).
+    function _isValidAuthority(address addr) private view returns (bool) {
+        if (addr.code.length == 0) return false;
+        // Check for EIP-7702 delegation designator (0xef0100)
+        if (addr.code.length >= 3) {
+            bytes memory code = addr.code;
+            // Read first 3 bytes
+            bytes32 prefix;
+            assembly ("memory-safe") {
+                prefix := mload(add(code, 32))
+            }
+            // Check first 3 bytes: 0xef0100 using mask (bytes32 = 64 hex chars = 32 bytes)
+            bytes32 mask = 0xffffff0000000000000000000000000000000000000000000000000000000000;
+            bytes32 expected = 0xef01000000000000000000000000000000000000000000000000000000000000;
+            if ((prefix & mask) == expected) return false;
+        }
+        return true;
     }
 
     function _requireRole(address module, bytes32 role, address account) private view {

@@ -120,7 +120,7 @@ contract SettlementCoreIntegrationTest is Test {
             rootSeller: SELLER,
             payer: BUYER,
             refundBeneficiary: BUYER,
-            objectRef: keccak256("object"),
+            objectRef: OBJECT_REF,
             quantity: 100,
             settlementToken: address(sin),
             grossValue: 100_000,

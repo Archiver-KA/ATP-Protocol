@@ -209,14 +209,10 @@ contract ArbitrationCaseManager is
                 || awardAuthority_ == address(0)
         ) revert ZeroAddress();
         if (atomCore_.code.length == 0) revert ContractRequired(atomCore_);
-        if (sineraApprovalAuthority_.code.length == 0) {
-            revert ContractRequired(sineraApprovalAuthority_);
-        }
-        if (sineraExecutionAuthority_.code.length == 0) {
-            revert ContractRequired(sineraExecutionAuthority_);
-        }
-        if (caseAuthority_.code.length == 0) revert ContractRequired(caseAuthority_);
-        if (awardAuthority_.code.length == 0) revert ContractRequired(awardAuthority_);
+        if (!_isValidAuthority(sineraApprovalAuthority_)) revert ContractRequired(sineraApprovalAuthority_);
+        if (!_isValidAuthority(sineraExecutionAuthority_)) revert ContractRequired(sineraExecutionAuthority_);
+        if (!_isValidAuthority(caseAuthority_)) revert ContractRequired(caseAuthority_);
+        if (!_isValidAuthority(awardAuthority_)) revert ContractRequired(awardAuthority_);
         if (
             sineraApprovalAuthority_ == sineraExecutionAuthority_
                 || sineraApprovalAuthority_ == caseAuthority_
@@ -241,6 +237,25 @@ contract ArbitrationCaseManager is
                 awardCommitteeHash: committeeHash
             })
         );
+    }
+
+    /// @notice Checks if an address is a valid authority contract (not an EIP-7702 delegated EOA).
+    function _isValidAuthority(address addr) private view returns (bool) {
+        if (addr.code.length == 0) return false;
+        // Check for EIP-7702 delegation designator (0xef0100)
+        if (addr.code.length >= 3) {
+            bytes memory code = addr.code;
+            // Read first 3 bytes
+            bytes32 prefix;
+            assembly ("memory-safe") {
+                prefix := mload(add(code, 32))
+            }
+            // Check first 3 bytes: 0xef0100 using mask (bytes32 = 64 hex chars = 32 bytes)
+            bytes32 mask = 0xffffff0000000000000000000000000000000000000000000000000000000000;
+            bytes32 expected = 0xef01000000000000000000000000000000000000000000000000000000000000;
+            if ((prefix & mask) == expected) return false;
+        }
+        return true;
     }
 
     function protocolVersion() external pure override returns (string memory) {
@@ -922,3 +937,4 @@ contract ArbitrationCaseManager is
         return uint64(sum);
     }
 }
+

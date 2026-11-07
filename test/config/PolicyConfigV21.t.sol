@@ -793,7 +793,7 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
         function _fee() private pure returns (ATPTypes.FeeSnapshot memory) {
             return ATPTypes.FeeSnapshot({
                 feeClass: ATPTypes.FeeClass.SIN,
-                totalFeeBps: 100,
+                totalFeeBps: 150,
                 companyTreasury: address(0xC001),
                 ecosystemTreasury: address(0xEC01),
                 disputeFeeBps: 1500,

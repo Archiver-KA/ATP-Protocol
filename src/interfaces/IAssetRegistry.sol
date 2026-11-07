@@ -26,4 +26,7 @@ interface IAssetRegistry {
         bytes32 atomId,
         ATPTypes.SettlementDecision calldata decision
     ) external view returns (bool);
+
+    /// @notice Derives the canonical assetId for a seller and objectRef.
+    function assetIdFor(address seller, bytes32 objectRef) external view returns (bytes32 assetId);
 }
