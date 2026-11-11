@@ -19,23 +19,23 @@
   "artifacts": {
     "AtomCore": {
       "abiSHA256": "cc388bd8f4d972f9d50f05123bec2449afe033a1cacf8e0d633950b2db5fcecc",
-      "creationBytecodeSHA256": "87293378456f57d878ddcea0fdb5fefc0126f23fcb9ee5756eef4a48a6687325",
-      "templateRuntimeSHA256": "eab902afa189b9f69b0cd9cba52ab06fd468d1b284e98a34831f78fcade98517"
+      "creationBytecodeSHA256": "ba28468b36568a06267c1c07345089b33a2212aa3aaf633cf2cba84e229d531f",
+      "templateRuntimeSHA256": "6e676529e327f61adfa17285ff1e5a65c81dd41a07a5a9e9c78b215cac8c89e2"
     },
     "IntentValidator": {
       "abiSHA256": "2c77c807dad517ffc7103e77685494f0a9bb0f6e1e8b215ea488dc536c9ceb06",
-      "creationBytecodeSHA256": "a2eac6037ce3ea516ad7ba7bc0518c6bd92bdf1b3b3090e2d1ff605455ac0198",
-      "templateRuntimeSHA256": "0e4848d738e94bc14ca34d6694b4073fbe1d0bd621533ac2514694ec7b493509"
+      "creationBytecodeSHA256": "342203ba0922cfb14e79d00b78fbbbd48165c31ff8bd6462b78cbdd093088c79",
+      "templateRuntimeSHA256": "05f6f82e03d8d3fb63e0148a1ccc9b979b9cf73dacbf062489dcdee88839a90d"
     },
     "ProtocolConfigRegistry": {
       "abiSHA256": "98155b56c218667a3b55a0e28bd4dfd0a0fd6deca8056581a00a016088bd1755",
-      "creationBytecodeSHA256": "9d2c995c709c57d22b7ff6d7af799862d2f9145c8b30bb8f526933ec6eb16f30",
-      "templateRuntimeSHA256": "5501d59dfc06b17f5988b274fa2c4fd5df3273d50b93f79f24bb31e17ef7106b"
+      "creationBytecodeSHA256": "fd3156cdd767c74c361281dfd5da5aac49e27c447c690d1c679bb082ea8bda20",
+      "templateRuntimeSHA256": "f584855ef364363120659eeee2763a91c3faa08defd0b769a90e937aba406188"
     },
     "AssetRegistry": {
       "abiSHA256": "85e7d3d42199136477368e94e27993474777b72f4469e37b04b5055ef29fa916",
-      "creationBytecodeSHA256": "b43662006739120bfd8d73de7b52d4a9c521122aa83772fd8a7dcae227c14523",
-      "templateRuntimeSHA256": "5f1401b8032a7e4704fc5873e86d5484d0a04946472a675a440c97d8c6d730c9"
+      "creationBytecodeSHA256": "3e7d39d44155c308169b704d783359fc9597ebc36c3a883dd99cb5b81c59e020",
+      "templateRuntimeSHA256": "8b473cd8554ff5d1f3cc3564f07b46bcdb7408e173f74eff206c6768c7e79982"
     },
     "EscrowVault": {
       "abiSHA256": "2a00962f9a40ca76eb1449b145dea19894a80970f5a72e934992e9245dc8a2da",
@@ -49,8 +49,8 @@
     },
     "SettlementEngine": {
       "abiSHA256": "56aee769409af23d4ef6c0656434f43a99519dc971602337ca260463fa565f55",
-      "creationBytecodeSHA256": "ed0dabd7e60cce8bcfc80eb117f647b29725381cb2242cfbfb88e99315990a5c",
-      "templateRuntimeSHA256": "a858e364883c8461a080f9c10f1950fca2da75f520da8c3dafa5df611630ca18"
+      "creationBytecodeSHA256": "d207c5cd9c5fcb9358d62925fe9c8894247da12fcdbda07280c35573cc0a288f",
+      "templateRuntimeSHA256": "cda2cd6a2a9cb493e61759cccfe70dea1af46f0791bf4e67062312bbf89a1eb5"
     },
     "DelegationManager": {
       "abiSHA256": "81b2137ecd09240705404144c02f88c8b360c5bd5f0e09b0642d57ea38dcb7e3",
@@ -69,8 +69,8 @@
     },
     "ArbitrationCaseManager": {
       "abiSHA256": "678677d8786d0660107235ac9a11742f42f01cc65b1e98ae7fef6775fc889f58",
-      "creationBytecodeSHA256": "3060e51aa6982e4deabe42ac935a20c187679ce8ac44618e2613d60ef53e9907",
-      "templateRuntimeSHA256": "9b0724764a11734c2652aed946a3b65eb9b8497c75c9512a94d8b67b152b064d"
+      "creationBytecodeSHA256": "5a0e5d5a74466c91c9acb6dac6e18a1768dbb2b161e328b4bba8eb1789f5150b",
+      "templateRuntimeSHA256": "5a0a5ab430daa702243662623d6e36d774fcfab0a9e94e136441b70d2418e05b"
     },
     "ArbitrationAwardAuthority": {
       "abiSHA256": "5700c5b078153b5707e5682e1df706406b0584f945ee035d431099e95e0e0a30",
