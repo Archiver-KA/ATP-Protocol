@@ -7,7 +7,13 @@ import type {
   WalletClient,
 } from 'viem';
 import { abis } from './generated.js';
-import { readAtom, readView, verifyDeployment } from './read.js';
+import {
+  readAtom,
+  readCanonicalAssetId,
+  readView,
+  verifyAuthorityEndpoints,
+  verifyDeployment,
+} from './read.js';
 import type { AtomLocator, Deployment, ModuleName, ReadOptions } from './read.js';
 import {
   approvalCall,
@@ -44,6 +50,10 @@ export function createAtpClient(options: { publicClient: PublicClient; deploymen
       atom: (locator: AtomLocator, options?: ReadOptions) =>
         readAtom(client, deployment, locator, options),
       verify: (options?: ReadOptions) => verifyDeployment(client, deployment, options),
+      authorityEndpoints: (options?: ReadOptions) =>
+        verifyAuthorityEndpoints(client, deployment, options),
+      canonicalAssetId: (rootSeller: Address, objectRef: Hex, options?: ReadOptions) =>
+        readCanonicalAssetId(client, deployment, rootSeller, objectRef, options),
       view: <
         M extends ModuleName,
         F extends ContractFunctionName<(typeof abis)[M], 'view' | 'pure'>,

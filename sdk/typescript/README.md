@@ -2,8 +2,8 @@
 
 Typed consumer SDK for ATP Protocol **2.4.0**, with explicit preparation,
 simulation, wallet submission and readback.
-Source: Archiver-KA/ATP-Protocol@bc2891f.
-Normative docs: Archiver-KA/ATP-Protocol-Docs@188cb3e.
+Source: Archiver-KA/ATP-Protocol@ba2491a.
+Normative docs: Archiver-KA/ATP-Protocol-Docs@96103c0.
 
 The authoritative protocol verdict remains
 **LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED**.
@@ -108,6 +108,28 @@ authorized tooling.
 read.view(module, method, args) performs a verified typed view. read.atom returns
 only available Core facts; private deadlines/policy history are explicitly
 unavailable. It never derives ATP state from Orders, metadata or the UI clock.
+
+## Admission rules added at ba2491a (BH-01, BH-02, BH-03)
+
+prepare.creation mirrors three contract admission rules before it returns a call:
+
+- Nonzero quantity binds inventory (BH-01). `assetPolicy.assetId` must equal
+  `AssetRegistry.assetIdFor(rootSeller, objectRef)` under the config's registry, so a
+  buyer-chosen `objectRef` cannot select another inventory. The SDK reads it at the verified
+  block. Resolve and show it before signing with
+  `atp.read.canonicalAssetId(rootSeller, objectRef)`. Quantity zero still requires the zero asset id and `AssetDisposition.NONE`.
+- Fee snapshots are exactly SIN/150 or SUPPORTED_STABLECOIN/250 (BH-02), with the fixed
+  dispute/self-settlement rates and nonzero treasuries. A fee module that returns anything else
+  is refused before escrow, because the SettlementEngine could never settle it.
+  `assertAdmittedFeeSnapshot` is exported.
+- Authority endpoints are deployed contracts (BH-03). For `EITHER_ROOT` resolution, the four
+  ArbitrationCaseManager authority endpoints must have runtime code that is nonempty and does not
+  start with the EIP-7702 designator `0xef0100`. `atp.read.authorityEndpoints()` performs the same
+  verified readback on demand. A delegated EOA is not a contract authority even though it carries
+  code. The SDK does not add stricter rules: distinctness and committee checks stay on-chain.
+
+The contracts still revert with the generic `InvalidIntent` for an asset mismatch, so the SDK
+check is the way to get a precise message. Contracts remain authoritative.
 
 ## Delegation and contract wallets
 

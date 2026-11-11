@@ -124,9 +124,9 @@ const provenance =
     {
       protocolVersion: '2.4.0',
       sourceRepository: 'Archiver-KA/ATP-Protocol',
-      sourceCommit: 'bc2891f9290302d208292586b3216904ffda22a0',
+      sourceCommit: 'ba2491a246ebcd70ff83d2f8a580d13d3fe5fc07',
       documentationRepository: 'Archiver-KA/ATP-Protocol-Docs',
-      documentationCommit: '188cb3ec99320bb6c59a4758ce341ff27f6adb3e',
+      documentationCommit: '96103c0da36fd27225a9aaa57913718ec4d676d9',
       pinnedSourceFileCount: Object.keys(expectedSources).length,
       sourceManifestSHA256: hash(readFileSync(resolve(root, 'reference/source-sha256.json'))),
       documentationManifestSHA256: hash(

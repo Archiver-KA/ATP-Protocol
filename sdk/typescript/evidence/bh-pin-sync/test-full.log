@@ -1,0 +1,242 @@
+
+> @sinera/atp-sdk@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.9 /home/user/ATP-Protocol/sdk/typescript
+
+ ❯ test/f03-provenance.test.ts (16 tests | 16 failed) 13ms
+   × F03 AtomCore provenance hashes bytecode bytes, not its hex text 5ms
+   × F03 IntentValidator provenance hashes bytecode bytes, not its hex text 1ms
+   × F03 ProtocolConfigRegistry provenance hashes bytecode bytes, not its hex text 1ms
+   × F03 AssetRegistry provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 EscrowVault provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 SettlementFeePolicy provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 SettlementEngine provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 DelegationManager provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 SessionExecutor provenance hashes bytecode bytes, not its hex text 1ms
+   × F03 SessionExecutorFactory provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 ArbitrationCaseManager provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 ArbitrationAwardAuthority provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 TimeExecutor provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 ATPReceipt provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 ATPMetadataRegistry provenance hashes bytecode bytes, not its hex text 0ms
+   × F03 SIN provenance hashes bytecode bytes, not its hex text 0ms
+ ❯ test/f04-build.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/f04-build.test.ts [ test/f04-build.test.ts ]
+Error: ENOENT: no such file or directory, open '../../out/AtomCore.sol/AtomCore.json'
+ ❯ test/f04-build.test.ts:4:29
+      2| import { expect, it } from 'vitest';
+      3| import { validateBuildArtifact } from '../scripts/build-provenance.mjs…
+      4| const artifact = JSON.parse(readFileSync('../../out/AtomCore.sol/AtomC…
+       |                             ^
+      5| it('F04 derives provenance from actual compiler settings instead of tr…
+      6|   expect(validateBuildArtifact(artifact, 'AtomCore')).toMatchObject({
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 16 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 AtomCore provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/AtomCore.sol/AtomCore.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 IntentValidator provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/IntentValidator.sol/IntentValidator.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ProtocolConfigRegistry provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/ProtocolConfigRegistry.sol/ProtocolConfigRegistry.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 AssetRegistry provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/AssetRegistry.sol/AssetRegistry.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 EscrowVault provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/EscrowVault.sol/EscrowVault.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SettlementFeePolicy provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/SettlementFeePolicy.sol/SettlementFeePolicy.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SettlementEngine provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/SettlementEngine.sol/SettlementEngine.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 DelegationManager provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/DelegationManager.sol/DelegationManager.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SessionExecutor provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/SessionExecutor.sol/SessionExecutor.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SessionExecutorFactory provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/SessionExecutorFactory.sol/SessionExecutorFactory.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ArbitrationCaseManager provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/ArbitrationCaseManager.sol/ArbitrationCaseManager.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ArbitrationAwardAuthority provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/ArbitrationAwardAuthority.sol/ArbitrationAwardAuthority.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 TimeExecutor provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/TimeExecutor.sol/TimeExecutor.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ATPReceipt provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/ATPReceipt.sol/ATPReceipt.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 ATPMetadataRegistry provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/ATPMetadataRegistry.sol/ATPMetadataRegistry.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/17]⎯
+
+ FAIL  test/f03-provenance.test.ts > F03 SIN provenance hashes bytecode bytes, not its hex text
+Error: ENOENT: no such file or directory, open '../../out/SIN.sol/SIN.json'
+ ❯ test/f03-provenance.test.ts:9:7
+      7|   (name) => {
+      8|     const artifact = JSON.parse(
+      9|       readFileSync('../../out/' + name + '.sol/' + name + '.json', 'ut…
+       |       ^
+     10|     );
+     11|     const sha = (hex: string) =>
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/17]⎯
+
+
+ Test Files  2 failed | 11 passed (13)
+      Tests  16 failed | 60 passed (76)
+   Start at  16:40:13
+   Duration  4.12s (transform 388ms, setup 0ms, import 2.09s, tests 308ms, environment 1ms)
+
+exit 1

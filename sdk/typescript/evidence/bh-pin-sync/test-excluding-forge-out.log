@@ -1,0 +1,10 @@
+
+ RUN  v4.1.9 /home/user/ATP-Protocol/sdk/typescript
+
+
+ Test Files  11 passed (11)
+      Tests  60 passed (60)
+   Start at  16:40:18
+   Duration  3.85s (transform 361ms, setup 0ms, import 2.10s, tests 296ms, environment 1ms)
+
+exit 0

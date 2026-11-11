@@ -44,6 +44,43 @@ jobs:
         working-directory: .
         run: forge build --sizes --skip test --skip script
       - run: npm ci
+      # Review aid only: regenerate from the freshly built contracts, print the patch and keep
+      # copies as an artifact, then restore the committed bytes so `npm run verify` below still
+      # gates the files exactly as committed. Never writes back to the repository; the job
+      # token is read-only (permissions: contents: read).
+      - name: Regenerate SDK artifacts (non-gating, no write-back)
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          out="$RUNNER_TEMP/sdk-regenerated"
+          rm -rf "$out"
+          mkdir -p "$out/reference" "$out/src"
+          npm run generate
+          echo "npm run generate exit code: $?"
+          cd "$GITHUB_WORKSPACE" || exit 0
+          echo "===== BEGIN SDK REGENERATION PATCH ====="
+          git diff --stat
+          git diff -- sdk/typescript ':!sdk/typescript/src/generated.ts'
+          git diff -- sdk/typescript/src/generated.ts
+          echo "===== END SDK REGENERATION PATCH ====="
+          git diff -- sdk/typescript > "$out/regeneration.patch"
+          cp sdk/typescript/provenance.json "$out/provenance.json"
+          cp sdk/typescript/reference/*.json "$out/reference/"
+          cp sdk/typescript/src/generated.ts sdk/typescript/src/model.ts "$out/src/"
+          (cd "$out" && sha256sum provenance.json reference/*.json src/*.ts regeneration.patch)
+          # Restore committed bytes so the gate below checks the commit, not this regeneration.
+          git checkout -- sdk/typescript
+          git status --short
+          exit 0
+      - name: Upload regenerated SDK files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-regenerated
+          path: ${{ runner.temp }}/sdk-regenerated
+          if-no-files-found: warn
+          retention-days: 14
       - run: npm run verify
       - run: npm run test:replay
       - run: npm run test:integration

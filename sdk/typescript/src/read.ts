@@ -9,8 +9,15 @@ import type {
   PublicClient,
 } from 'viem';
 import { abis } from './generated.js';
-import { configId, PROTOCOL_VERSION } from './hashing.js';
-import { address, equalAddress, hex, requireCondition, uint } from './validation.js';
+import { configId, hashStruct, PROTOCOL_VERSION } from './hashing.js';
+import {
+  address,
+  equalAddress,
+  hex,
+  isContractAuthorityCode,
+  requireCondition,
+  uint,
+} from './validation.js';
 import { AtpError, asAtpError } from './errors.js';
 
 export type ModuleName = keyof typeof abis;
@@ -257,4 +264,118 @@ export async function readAtom(
       reason: 'Core does not expose full deadlines; verified history is required',
     },
   };
+}
+export type AuthorityEndpoints = {
+  readonly sineraApprovalAuthority: Address;
+  readonly sineraExecutionAuthority: Address;
+  readonly caseAuthority: Address;
+  readonly awardAuthority: Address;
+  readonly awardCommitteeHash: Hex;
+};
+/**
+ * Reads the config-bound ArbitrationCaseManager authority profile at a fixed observation and
+ * enforces what ba2491a enforces for authority endpoints (BH-03): each of the four must have
+ * deployed runtime code that is not an EIP-7702 delegation designator (0xef0100...), and the
+ * profile must hash to the config's authorityProfileHash. Distinctness and committee checks stay
+ * with the contracts.
+ */
+export async function authorityEndpointsAt(
+  client: PublicClient,
+  config: { arbitrationCaseManager: Address; authorityProfileHash: Hex },
+  observation: Observation,
+): Promise<AuthorityEndpoints> {
+  const manager = config.arbitrationCaseManager;
+  const abi = abis.ArbitrationCaseManager;
+  const [approval, execution, caseAuthority, award, committee, profileHash] = (await Promise.all([
+    callAt(client, manager, abi, 'sineraApprovalAuthority', [], observation),
+    callAt(client, manager, abi, 'sineraExecutionAuthority', [], observation),
+    callAt(client, manager, abi, 'caseAuthority', [], observation),
+    callAt(client, manager, abi, 'awardAuthority', [], observation),
+    callAt(client, manager, abi, 'awardCommitteeHash', [], observation),
+    callAt(client, manager, abi, 'authorityProfileHash', [], observation),
+  ])) as [Address, Address, Address, Address, Hex, Hex];
+  const profile: AuthorityEndpoints = {
+    sineraApprovalAuthority: approval,
+    sineraExecutionAuthority: execution,
+    caseAuthority,
+    awardAuthority: award,
+    awardCommitteeHash: committee,
+  };
+  if (
+    profileHash !== config.authorityProfileHash ||
+    hashStruct('AuthorityProfile', profile) !== config.authorityProfileHash
+  )
+    throw new AtpError('DEPLOYMENT_MISMATCH', 'Authority profile does not match config');
+  for (const [role, endpoint] of Object.entries(profile)) {
+    if (role === 'awardCommitteeHash') continue;
+    address(endpoint, true);
+    const code = await rawRequest(client, 'eth_getCode', [
+      endpoint,
+      { blockHash: observation.blockHash, requireCanonical: true },
+    ]);
+    hex(code);
+    if (!isContractAuthorityCode(code))
+      throw new AtpError(
+        'DEPLOYMENT_MISMATCH',
+        'Authority endpoint must be a deployed contract, not an EOA or EIP-7702 delegated EOA: ' +
+          role,
+        undefined,
+        { role, endpoint },
+      );
+  }
+  return profile;
+}
+export async function verifyAuthorityEndpoints(
+  client: PublicClient,
+  deployment: Deployment,
+  options: ReadOptions = {},
+) {
+  const { config, observation } = await verifyDeployment(client, deployment, options);
+  const profile = await authorityEndpointsAt(client, config, observation);
+  await confirmObservation(client, observation);
+  return { profile, observation };
+}
+/**
+ * Resolves the canonical inventory id the contracts require for a nonzero-quantity Atom:
+ * `assetPolicy.assetId == AssetRegistry.assetIdFor(rootSeller, objectRef)` (BH-01). Uses the
+ * config-bound registry; show this asset to the signer before they sign.
+ */
+export async function readCanonicalAssetId(
+  client: PublicClient,
+  deployment: Deployment,
+  rootSeller: Address,
+  objectRef: Hex,
+  options: ReadOptions = {},
+) {
+  address(rootSeller, true);
+  hex(objectRef, 32);
+  requireCondition(objectRef !== '0x' + '00'.repeat(32), 'Nonzero object reference required');
+  const { config, observation } = await verifyDeployment(client, deployment, options);
+  const assetId = await canonicalAssetIdAt(
+    client,
+    config.assetRegistry,
+    rootSeller,
+    objectRef,
+    observation,
+  );
+  await confirmObservation(client, observation);
+  return { assetId, assetRegistry: config.assetRegistry, observation };
+}
+export async function canonicalAssetIdAt(
+  client: PublicClient,
+  assetRegistry: Address,
+  rootSeller: Address,
+  objectRef: Hex,
+  observation: Observation,
+): Promise<Hex> {
+  const value = await callAt(
+    client,
+    assetRegistry,
+    abis.AssetRegistry,
+    'assetIdFor',
+    [rootSeller, objectRef],
+    observation,
+  );
+  hex(value, 32);
+  return value;
 }
