@@ -15,7 +15,7 @@ import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
 import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
 import { SettlementFeePolicy } from "../../src/settlement/SettlementFeePolicy.sol";
 import { ATPTypes } from "../../src/types/ATPTypes.sol";
-import { MockERC20 } from "../../../test/settlement/mocks/MockTokens.sol";
+import { MockERC20 } from "../settlement/mocks/MockTokens.sol";
 
 /// @dev Dispute authorities need real code; this fixture never asks them to sign.
 contract BH01FixtureAuthority {

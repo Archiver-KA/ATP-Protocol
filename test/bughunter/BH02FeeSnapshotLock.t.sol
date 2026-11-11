@@ -16,7 +16,7 @@ import { ArbitrationAwardAuthority } from "../../src/resolution/ArbitrationAward
 import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
 import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
 import { ATPTypes } from "../../src/types/ATPTypes.sol";
-import { MockERC20 } from "../../../test/settlement/mocks/MockTokens.sol";
+import { MockERC20 } from "../settlement/mocks/MockTokens.sol";
 
 contract BH02FixtureAuthority {
     function isValidSignature(bytes32, bytes calldata) external pure returns (bytes4) {
