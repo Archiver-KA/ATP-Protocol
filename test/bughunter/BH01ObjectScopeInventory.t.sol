@@ -3,18 +3,18 @@ pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
 
-import { AssetRegistry } from "../../../src/asset/AssetRegistry.sol";
-import { ProtocolConfigRegistry } from "../../../src/config/ProtocolConfigRegistry.sol";
-import { AtomCore } from "../../../src/core/AtomCore.sol";
-import { IntentValidator } from "../../../src/core/IntentValidator.sol";
-import { DelegationManager } from "../../../src/delegation/DelegationManager.sol";
-import { ATPConstants } from "../../../src/libraries/ATPConstants.sol";
-import { ArbitrationCaseManager } from "../../../src/resolution/ArbitrationCaseManager.sol";
-import { ArbitrationAwardAuthority } from "../../../src/resolution/ArbitrationAwardAuthority.sol";
-import { EscrowVault } from "../../../src/settlement/EscrowVault.sol";
-import { SettlementEngine } from "../../../src/settlement/SettlementEngine.sol";
-import { SettlementFeePolicy } from "../../../src/settlement/SettlementFeePolicy.sol";
-import { ATPTypes } from "../../../src/types/ATPTypes.sol";
+import { AssetRegistry } from "../../src/asset/AssetRegistry.sol";
+import { ProtocolConfigRegistry } from "../../src/config/ProtocolConfigRegistry.sol";
+import { AtomCore } from "../../src/core/AtomCore.sol";
+import { IntentValidator } from "../../src/core/IntentValidator.sol";
+import { DelegationManager } from "../../src/delegation/DelegationManager.sol";
+import { ATPConstants } from "../../src/libraries/ATPConstants.sol";
+import { ArbitrationCaseManager } from "../../src/resolution/ArbitrationCaseManager.sol";
+import { ArbitrationAwardAuthority } from "../../src/resolution/ArbitrationAwardAuthority.sol";
+import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
+import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
+import { SettlementFeePolicy } from "../../src/settlement/SettlementFeePolicy.sol";
+import { ATPTypes } from "../../src/types/ATPTypes.sol";
 import { MockERC20 } from "../../../test/settlement/mocks/MockTokens.sol";
 
 /// @dev Dispute authorities need real code; this fixture never asks them to sign.

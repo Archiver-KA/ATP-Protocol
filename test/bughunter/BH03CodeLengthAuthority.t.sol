@@ -4,8 +4,8 @@ pragma solidity 0.8.24;
 import { Test } from "forge-std/Test.sol";
 import { SignatureChecker } from "openzeppelin-contracts/utils/cryptography/SignatureChecker.sol";
 
-import { ArbitrationCaseManager } from "../../../src/resolution/ArbitrationCaseManager.sol";
-import { ArbitrationAwardAuthority } from "../../../src/resolution/ArbitrationAwardAuthority.sol";
+import { ArbitrationCaseManager } from "../../src/resolution/ArbitrationCaseManager.sol";
+import { ArbitrationAwardAuthority } from "../../src/resolution/ArbitrationAwardAuthority.sol";
 
 /// @dev Stand-in for a multisig/policy wallet whose ERC-1271 policy rejects everything.
 contract BH03RejectingPolicyWallet {
