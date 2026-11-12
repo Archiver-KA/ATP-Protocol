@@ -43,6 +43,12 @@ jobs:
       - name: Build pinned contracts
         working-directory: .
         run: forge build --sizes --skip test --skip script
+      # Non-gating for now: prints the diffs `forge fmt` would apply. Becomes gating (drop
+      # continue-on-error) once the tree is confirmed clean.
+      - name: Check Solidity formatting (non-gating)
+        working-directory: .
+        continue-on-error: true
+        run: forge fmt --check
       - run: npm ci
       # Review aid only: regenerate from the freshly built contracts, print the patch and keep
       # copies as an artifact, then restore the committed bytes so `npm run verify` below still

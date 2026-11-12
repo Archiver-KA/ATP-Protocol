@@ -61,6 +61,9 @@ contract ConfigModuleV21Mock {
     address public companyTreasury = address(0xC001);
     address public ecosystemTreasury = address(0xEC01);
     address public disputeFeeTreasury = address(0xFEE);
+    address public sinToken = address(0x5111);
+    ATPTypes.FeeClass private _sinFeeClass = ATPTypes.FeeClass.SIN;
+    uint16 private _sinTotalFeeBps = 150;
 
     mapping(bytes32 role => mapping(address account => bool enabled)) private _roles;
 
@@ -80,6 +83,29 @@ contract ConfigModuleV21Mock {
 
     function setEscrowVault(address vault) external {
         escrowVault = vault;
+    }
+
+    function setSinToken(address token) external {
+        sinToken = token;
+    }
+
+    function setSinSnapshot(ATPTypes.FeeClass feeClass, uint16 totalFeeBps) external {
+        _sinFeeClass = feeClass;
+        _sinTotalFeeBps = totalFeeBps;
+    }
+
+    /// @dev Fee-policy readback used by registry activation; only the SIN token is priced.
+    function snapshot(address token) external view returns (ATPTypes.FeeSnapshot memory) {
+        require(token == sinToken, "unsupported-token");
+        return ATPTypes.FeeSnapshot({
+            feeClass: _sinFeeClass,
+            totalFeeBps: _sinTotalFeeBps,
+            companyTreasury: companyTreasury,
+            ecosystemTreasury: ecosystemTreasury,
+            disputeFeeBps: 1500,
+            selfSettlementFeeBps: 500,
+            disputeFeeTreasury: disputeFeeTreasury
+        });
     }
 
     function setRole(bytes32 role, address account) external {
@@ -561,6 +587,142 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
             assertEq(registry.activeConfigId(), bytes32(0));
             assertEq(
                 uint8(registry.getConfig(configId).status), uint8(ATPTypes.ConfigStatus.SETTLE_ONLY)
+            );
+        }
+
+        // ------------------------------------------- activation-time SIN fee snapshot
+
+        function testConfigActivationRejectsNonCanonicalSinFeeSnapshot() external {
+            bytes32 configId = registry.registerConfig(validConfig);
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.SIN, 250); // wrong bps
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.SIN, 100); // legacy bps
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.SIN, 0);
+            // Wrong class, including the admitted stablecoin pair: the SIN token must price as SIN.
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 150);
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 250);
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.NONE, 150);
+            _expectSinSnapshotRejected(configId, ATPTypes.FeeClass.NONE, 0);
+
+            // The same SETTLE_ONLY config activates once its fee module is canonical again.
+            feePolicy.setSinSnapshot(ATPTypes.FeeClass.SIN, 150);
+            registry.activateConfig(configId);
+            assertEq(registry.activeConfigId(), configId);
+            assertEq(
+                uint8(registry.getConfig(configId).status), uint8(ATPTypes.ConfigStatus.ACTIVE)
+            );
+        }
+
+        function testConfigActivationAcceptsCanonicalSinFeeSnapshot() external {
+            ATPTypes.FeeSnapshot memory sinFee = feePolicy.snapshot(feePolicy.sinToken());
+            assertEq(uint8(sinFee.feeClass), uint8(ATPTypes.FeeClass.SIN));
+            assertEq(uint256(sinFee.totalFeeBps), 150);
+            bytes32 configId = registry.registerConfig(validConfig);
+            registry.activateConfig(configId);
+            assertEq(registry.activeConfigId(), configId);
+        }
+
+        function testConfigActivationRejectsZeroOrUnreadableSinToken() external {
+            bytes32 configId = registry.registerConfig(validConfig);
+            feePolicy.setSinToken(address(0));
+            _expectFeePolicyMismatch(configId);
+
+            feePolicy.setSinToken(address(0x5111));
+            vm.mockCallRevert(
+                address(feePolicy),
+                abi.encodeWithSignature("snapshot(address)", address(0x5111)),
+                bytes("snapshot-reverts")
+            );
+            _expectFeePolicyMismatch(configId);
+            vm.clearMockedCalls();
+
+            vm.mockCallRevert(
+                address(feePolicy), abi.encodeWithSignature("sinToken()"), bytes("no-sin")
+            );
+            _expectFeePolicyMismatch(configId);
+            vm.clearMockedCalls();
+
+            registry.activateConfig(configId);
+            assertEq(registry.activeConfigId(), configId);
+        }
+
+        function testFailedSinSnapshotActivationLeavesPreviousActiveConfigUntouched() external {
+            bytes32 previousId = registry.registerConfig(validConfig);
+            registry.activateConfig(previousId);
+
+            ConfigModuleV21Mock badFees = new ConfigModuleV21Mock(address(core));
+            ConfigModuleV21Mock badEngine = new ConfigModuleV21Mock(address(core));
+            badFees.setEscrowVault(address(vault));
+            badFees.setSinSnapshot(ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 250);
+            badEngine.setEngineBindings(address(vault), address(assets), address(badFees));
+            ProtocolConfigRegistry.ConfigInput memory input = validConfig;
+            input.feePolicy = address(badFees);
+            input.settlementEngine = address(badEngine);
+            bytes32 nextId = registry.registerConfig(input);
+
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    ProtocolConfigRegistry.ModuleBindingMismatch.selector, address(badFees)
+                )
+            );
+            registry.activateConfig(nextId);
+
+            assertEq(registry.activeConfigId(), previousId);
+            assertEq(
+                uint8(registry.getConfig(previousId).status), uint8(ATPTypes.ConfigStatus.ACTIVE)
+            );
+            assertEq(
+                uint8(registry.getConfig(nextId).status), uint8(ATPTypes.ConfigStatus.SETTLE_ONLY)
+            );
+        }
+
+        function _expectSinSnapshotRejected(
+            bytes32 configId,
+            ATPTypes.FeeClass feeClass,
+            uint16 totalFeeBps
+        ) private {
+            feePolicy.setSinSnapshot(feeClass, totalFeeBps);
+            _expectFeePolicyMismatch(configId);
+        }
+
+        function _expectFeePolicyMismatch(bytes32 configId) private {
+            vm.expectRevert(
+                abi.encodeWithSelector(
+                    ProtocolConfigRegistry.ModuleBindingMismatch.selector, address(feePolicy)
+                )
+            );
+            registry.activateConfig(configId);
+            assertEq(registry.activeConfigId(), bytes32(0));
+            assertEq(
+                uint8(registry.getConfig(configId).status), uint8(ATPTypes.ConfigStatus.SETTLE_ONLY)
+            );
+        }
+
+        // ------------------------------------------------ admission fee pair (library)
+
+        function testValidatorAdmitsOnlyCanonicalFeeClassBpsPairs() external {
+            _expectFeePair(ATPTypes.FeeClass.SIN, 150, true);
+            _expectFeePair(ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 250, true);
+            _expectFeePair(ATPTypes.FeeClass.SIN, 250, false);
+            _expectFeePair(ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 150, false);
+            _expectFeePair(ATPTypes.FeeClass.SIN, 0, false);
+            _expectFeePair(ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 10_000, false);
+            _expectFeePair(ATPTypes.FeeClass.NONE, 150, false);
+        }
+
+        function _expectFeePair(ATPTypes.FeeClass feeClass, uint16 totalFeeBps, bool admitted)
+            private
+        {
+            ATPTypes.TimePolicy memory timePolicy = _timePolicy(0, 1);
+            ATPTypes.ResolutionPolicy memory policy = _disabledPolicy();
+            ATPTypes.AtomIntent memory intent = _intent(timePolicy, policy);
+            ATPTypes.AssetPolicy memory assetPolicy = _zeroAssetPolicy();
+            ATPTypes.FeeSnapshot memory fee = _fee();
+            fee.feeClass = feeClass;
+            fee.totalFeeBps = totalFeeBps;
+            intent.expectedFeePolicyHash = ATPHashing.hashFeeSnapshot(fee);
+            if (!admitted) vm.expectRevert(IntentValidator.InvalidFeeSnapshot.selector);
+            validatorCore.validateDelegated(
+                intent, timePolicy, assetPolicy, policy, fee, address(this)
             );
         }
 

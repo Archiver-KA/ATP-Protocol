@@ -4,7 +4,9 @@ pragma solidity 0.8.24;
 import { AccessControl } from "openzeppelin-contracts/access/AccessControl.sol";
 
 import { ATPTypes } from "../types/ATPTypes.sol";
+import { ATPAuthority } from "../libraries/ATPAuthority.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
+import { ATPFeeRules } from "../libraries/ATPFeeRules.sol";
 import { ATPHashing } from "../libraries/ATPHashing.sol";
 import { IAssetRegistry } from "../interfaces/IAssetRegistry.sol";
 import { IEscrowVault } from "../interfaces/IEscrowVault.sol";
@@ -241,10 +243,32 @@ contract ProtocolConfigRegistry is AccessControl, IProtocolConfigRegistry, IProt
         ) {
             revert ModuleBindingMismatch(config.feePolicy);
         }
+        _validateSinFeeSnapshot(feePolicy);
 
         _requireRole(config.escrowVault, keccak256("DEPOSITOR_ROLE"), atomCore);
         _requireRole(config.assetRegistry, keccak256("RESERVER_ROLE"), atomCore);
         _requireRole(config.delegationManager, keccak256("CONSUMER_ROLE"), atomCore);
+    }
+
+    /// @dev The fee module's own SIN snapshot must be the canonical SIN/150 pair, so a config
+    ///      whose fee module would make every SIN creation fail admission cannot become ACTIVE.
+    ///      A missing or reverting `sinToken()`/`snapshot()` fails closed with the same error.
+    function _validateSinFeeSnapshot(ISettlementFeePolicy feePolicy) private view {
+        address sin;
+        try feePolicy.sinToken() returns (address token) {
+            sin = token;
+        } catch {
+            revert ModuleBindingMismatch(address(feePolicy));
+        }
+        if (sin == address(0)) revert ModuleBindingMismatch(address(feePolicy));
+        try feePolicy.snapshot(sin) returns (ATPTypes.FeeSnapshot memory fee) {
+            if (
+                fee.feeClass != ATPTypes.FeeClass.SIN
+                    || !ATPFeeRules.isAdmittedFeeSnapshot(fee.feeClass, fee.totalFeeBps)
+            ) revert ModuleBindingMismatch(address(feePolicy));
+        } catch {
+            revert ModuleBindingMismatch(address(feePolicy));
+        }
     }
 
     function _validateAuthorityProfile(ModuleConfig storage config) private view {
@@ -271,10 +295,10 @@ contract ProtocolConfigRegistry is AccessControl, IProtocolConfigRegistry, IProt
                 || profile.awardAuthority == profile.sineraApprovalAuthority
                 || profile.awardAuthority == profile.sineraExecutionAuthority
                 || profile.awardAuthority == profile.caseAuthority
-                || !_isValidAuthority(profile.sineraApprovalAuthority)
-                || !_isValidAuthority(profile.sineraExecutionAuthority)
-                || !_isValidAuthority(profile.caseAuthority)
-                || !_isValidAuthority(profile.awardAuthority)
+                || !ATPAuthority.isValidAuthority(profile.sineraApprovalAuthority)
+                || !ATPAuthority.isValidAuthority(profile.sineraExecutionAuthority)
+                || !ATPAuthority.isValidAuthority(profile.caseAuthority)
+                || !ATPAuthority.isValidAuthority(profile.awardAuthority)
         ) revert InvalidAuthorityProfile(config.authorityProfileHash);
 
         _validateAwardCommittee(profile, config.authorityProfileHash);
@@ -320,25 +344,6 @@ contract ProtocolConfigRegistry is AccessControl, IProtocolConfigRegistry, IProt
             computedCommitteeHash != profile.awardCommitteeHash
                 || authority.committeeHash() != computedCommitteeHash
         ) revert InvalidAuthorityProfile(profileHash);
-    }
-
-    /// @notice Checks if an address is a valid authority contract (not an EIP-7702 delegated EOA).
-    function _isValidAuthority(address addr) private view returns (bool) {
-        if (addr.code.length == 0) return false;
-        // Check for EIP-7702 delegation designator (0xef0100)
-        if (addr.code.length >= 3) {
-            bytes memory code = addr.code;
-            // Read first 3 bytes
-            bytes32 prefix;
-            assembly ("memory-safe") {
-                prefix := mload(add(code, 32))
-            }
-            // Check first 3 bytes: 0xef0100 using mask (bytes32 = 64 hex chars = 32 bytes)
-            bytes32 mask = 0xffffff0000000000000000000000000000000000000000000000000000000000;
-            bytes32 expected = 0xef01000000000000000000000000000000000000000000000000000000000000;
-            if ((prefix & mask) == expected) return false;
-        }
-        return true;
     }
 
     function _requireRole(address module, bytes32 role, address account) private view {

@@ -24,9 +24,11 @@ contract BH02FixtureAuthority {
     }
 }
 
-/// @dev A version-matching fee module whose snapshot passes admission but not settlement:
-///      300 BPS is within IntentValidator's `totalFeeBps <= 10_000` rule, but the Engine accepts
-///      only SIN/150 and SUPPORTED_STABLECOIN/250.
+/// @dev A version-matching fee module whose stablecoin snapshot passed admission but not
+///      settlement before BH-02: 300 BPS is within IntentValidator's `totalFeeBps <= 10_000`
+///      rule, but the Engine accepts only SIN/150 and SUPPORTED_STABLECOIN/250. Its SIN snapshot
+///      is canonical (SIN/150) so the config still passes the registry's activation-time SIN fee
+///      check and the PoC reaches admission.
 contract BH02NonCanonicalFeePolicy is ISettlementFeePolicy {
     address public immutable override escrowVault;
     address public immutable override sinToken;
@@ -50,10 +52,11 @@ contract BH02NonCanonicalFeePolicy is ISettlementFeePolicy {
         return TokenStatus.ENABLED;
     }
 
-    function snapshot(address) public view override returns (ATPTypes.FeeSnapshot memory) {
+    function snapshot(address token) public view override returns (ATPTypes.FeeSnapshot memory) {
+        bool sin = token == sinToken;
         return ATPTypes.FeeSnapshot({
-            feeClass: ATPTypes.FeeClass.SUPPORTED_STABLECOIN,
-            totalFeeBps: 300,
+            feeClass: sin ? ATPTypes.FeeClass.SIN : ATPTypes.FeeClass.SUPPORTED_STABLECOIN,
+            totalFeeBps: sin ? uint16(150) : uint16(300),
             companyTreasury: companyTreasury,
             ecosystemTreasury: ecosystemTreasury,
             disputeFeeBps: 1500,
@@ -118,7 +121,8 @@ contract BH02FeeSnapshotLockTest is Test {
                 authorityProfileHash: arbitration.authorityProfileHash()
             })
         );
-        // Activation succeeds: the registry reads back bindings and roles, not snapshot values.
+        // Activation succeeds: the registry checks bindings, roles and the SIN snapshot (canonical
+        // here); the non-canonical USDC snapshot is only caught at admission.
         registry.activateConfig(configId);
         usdc.mint(buyer, GROSS);
         vm.prank(buyer);

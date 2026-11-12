@@ -131,6 +131,13 @@ prepare.creation mirrors three contract admission rules before it returns a call
 The contracts still revert with the generic `InvalidIntent` for an asset mismatch, so the SDK
 check is the way to get a precise message. Contracts remain authoritative.
 
+Config activation also checks fees. `ProtocolConfigRegistry.activateConfig` reads the fee
+module's own `sinToken()` snapshot and reverts `ModuleBindingMismatch(feePolicy)` unless it is
+exactly SIN/150. A fee module that would make every SIN creation fail admission therefore
+cannot become active. This is a governance-only, on-chain rule; the SDK prepares no activation
+calls and does not mirror it. The authority and fee-pair rules now live in the internal
+libraries `ATPAuthority` and `ATPFeeRules`; behaviour and ABIs are unchanged.
+
 ## Delegation and contract wallets
 
 prepareSession, sessionId, executorSalt and predictExecutor support predict →

@@ -19,7 +19,8 @@ contract BH03Stub {
     }
 }
 
-/// @dev Generic module mock: satisfies the registry's engine/vault/assets/fee/delegation readbacks.
+/// @dev Generic module mock: satisfies the registry's engine/vault/assets/fee/delegation readbacks
+///      (including the fee module's SIN snapshot).
 contract BH03Module {
     address public atomCore;
     address public escrowVault;
@@ -28,9 +29,23 @@ contract BH03Module {
     address public companyTreasury = address(0xC011);
     address public ecosystemTreasury = address(0xEC05);
     address public disputeFeeTreasury = address(0xD15FEE);
+    address public sinToken = address(0x5111);
 
     constructor(address core_) {
         atomCore = core_;
+    }
+
+    /// @dev Canonical SIN/150 snapshot so the fee module passes the registry's activation check.
+    function snapshot(address) external view returns (ATPTypes.FeeSnapshot memory) {
+        return ATPTypes.FeeSnapshot(
+            ATPTypes.FeeClass.SIN,
+            150,
+            companyTreasury,
+            ecosystemTreasury,
+            1500,
+            500,
+            disputeFeeTreasury
+        );
     }
 
     function wire(address vault_, address assets_, address fee_) external {
