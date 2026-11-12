@@ -46,7 +46,28 @@ jobs:
       - name: TEMP diag
         working-directory: .
         run: |
-          bash .github/workflows/diag.sh
+          #!/usr/bin/env bash
+          set +e
+          O=test/bughunter/BH02FeeSnapshotLock.t.sol
+          git show 727c283:$O > /tmp/G.sol
+          mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
+          mk 1
+          mk 2 '73,74d'
+          mk 3 '73,74s#^///#//#'
+          mk 4 '73s#.*#/// @notice BH-02 PoC (FIXED).#;74s#.*#///         Non-canonical fee snapshot rejected at admission.#'
+          mk 5 '133s#^        ATPTypes.TimePolicy memory timePolicy = #        ATPTypes.TimePolicy memory timePolicy =\n            #;166s#^        ATPTypes.TimePolicy memory timePolicy = #        ATPTypes.TimePolicy memory timePolicy =\n            #'
+          mk 6 '73,74d;25,31s#^///#//#'
+          for n in 1 2 3 4 5 6; do
+            f=test/bughunter/V$n.t.sol
+            cp $f /tmp/V$n.orig
+            forge fmt $f >/dev/null 2>&1
+            echo "=== V$n pass1: $(diff /tmp/V$n.orig $f | grep -c '^[<>]') changed lines; indent-of-contract: $(grep -n 'contract BH02FeeSnapshotLockTest' $f | head -1)"
+            cp $f /tmp/V$n.p1
+            forge fmt $f >/dev/null 2>&1
+            echo "    pass2 vs pass1: $(diff /tmp/V$n.p1 $f | grep -c '^[<>]') changed lines"
+            forge fmt --check $f >/dev/null 2>&1; echo "    check rc=$?"
+          done
+          rm -f test/bughunter/V*.t.sol
           exit 1
       - run: npm ci
       # Review aid only: regenerate from the freshly built contracts, print the patch and keep
