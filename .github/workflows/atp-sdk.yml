@@ -52,14 +52,14 @@ jobs:
           git fetch -q --depth=1 origin 727c283 || git fetch -q --unshallow origin
           git show 727c283:$O > /tmp/G.sol; wc -l /tmp/G.sol
           mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
-          mk 1
-          mk 12 '21,26d'
-          mk 13 '55,67d'
-          mk 14 '33,38d'
-          mk 15 '39,46d'
-          mk 16 '68,70d'
-          mk 17 '47,54d'
-          for n in 1 12 13 14 15 16 17; do
+          mk 20 '33,37s#public immutable override#public override immutable#'
+          mk 21 '33i// forgefmt: disable-start
+37a// forgefmt: disable-end'
+          mk 22 '33s#public immutable override#public override immutable#'
+          mk 23 '34,37s#public immutable override#public override immutable#'
+          mk 24 '32i// forgefmt: disable-start
+71a// forgefmt: disable-end'
+          for n in 20 21 22 23 24; do
             f=test/bughunter/V$n.t.sol
             cp $f /tmp/V$n.orig
             forge fmt $f >/dev/null 2>&1
