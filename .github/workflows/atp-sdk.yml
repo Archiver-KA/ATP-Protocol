@@ -49,7 +49,7 @@ jobs:
         run: |
           forge fmt
           echo "===== BEGIN FMT DIFF ====="
-          git diff
+          git diff -U0
           echo "===== END FMT DIFF ====="
           git diff --stat
           git checkout -- .
