@@ -89,9 +89,8 @@ contract BH02NonCanonicalFeePolicy is ISettlementFeePolicy {
             vm.warp(1_000_000);
             usdc = new MockERC20("USD Coin", "USDC");
             MockERC20 sin = new MockERC20("Sinera", "SIN");
-            ProtocolConfigRegistry registry = new ProtocolConfigRegistry(
-                address(this), address(this)
-            );
+            ProtocolConfigRegistry registry =
+                new ProtocolConfigRegistry(address(this), address(this));
             validator = new IntentValidator();
             core = new AtomCore(address(registry), address(validator));
             registry.bindAtomCore(address(core));
