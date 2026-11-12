@@ -12,6 +12,7 @@ import { IProtocolModule } from "../interfaces/IProtocolModule.sol";
 import { ISettlementEngine } from "../interfaces/ISettlementEngine.sol";
 import { ISettlementFeePolicy } from "../interfaces/ISettlementFeePolicy.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
+import { ATPFeeRules } from "../libraries/ATPFeeRules.sol";
 import { ATPTypes } from "../types/ATPTypes.sol";
 
 /// @notice Executes an AtomCore-authorized terminal resource decision atomically.
@@ -220,8 +221,7 @@ contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, 
     }
 
     function _validateFeeSnapshot(ATPTypes.FeeSnapshot calldata fee) private pure {
-        bool valid = (fee.feeClass == ATPTypes.FeeClass.SIN && fee.totalFeeBps == 150)
-            || (fee.feeClass == ATPTypes.FeeClass.SUPPORTED_STABLECOIN && fee.totalFeeBps == 250);
+        bool valid = ATPFeeRules.isAdmittedFeeSnapshot(fee.feeClass, fee.totalFeeBps);
         if (!valid) revert InvalidFeeSnapshot(fee.feeClass, fee.totalFeeBps);
         if (fee.disputeFeeBps != 1500 || fee.selfSettlementFeeBps != 500) {
             revert InvalidDisputeFeeSnapshot(fee.disputeFeeBps, fee.selfSettlementFeeBps);

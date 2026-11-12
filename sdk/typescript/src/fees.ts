@@ -1,7 +1,28 @@
 import type { FeeSnapshot } from './model.js';
 import { hashStruct } from './hashing.js';
 import { address, requireCondition, uint } from './validation.js';
+import { FeeClass } from './constants.js';
 
+/**
+ * Mirrors ATP creation admission (`IntentValidator._validateCommon`, BH-02): the fee snapshot must
+ * have nonzero treasuries, fixed dispute/self-settlement rates and be exactly `SIN`/150 or
+ * `SUPPORTED_STABLECOIN`/250. Anything else is rejected before escrow and could never settle.
+ */
+export function assertAdmittedFeeSnapshot(fee: FeeSnapshot): void {
+  hashStruct('FeeSnapshot', fee);
+  [fee.companyTreasury, fee.ecosystemTreasury, fee.disputeFeeTreasury].forEach((x) =>
+    address(x, true),
+  );
+  requireCondition(
+    fee.disputeFeeBps === 1500 && fee.selfSettlementFeeBps === 500,
+    'Invalid dispute fees',
+  );
+  requireCondition(
+    (fee.feeClass === FeeClass.SIN && fee.totalFeeBps === 150) ||
+      (fee.feeClass === FeeClass.SUPPORTED_STABLECOIN && fee.totalFeeBps === 250),
+    'Fee snapshot must be SIN/150 or SUPPORTED_STABLECOIN/250',
+  );
+}
 export function quoteSettlement(
   amount: bigint,
   sellerShareBps: number,

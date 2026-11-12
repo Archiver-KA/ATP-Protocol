@@ -1,0 +1,5 @@
+
+> @sinera/atp-sdk@0.1.0 typecheck:api
+> tsc -p tsconfig.types.json
+
+exit 0

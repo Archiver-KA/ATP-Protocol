@@ -4,7 +4,9 @@ pragma solidity 0.8.24;
 import { SignatureChecker } from "openzeppelin-contracts/utils/cryptography/SignatureChecker.sol";
 
 import { ATPTypes } from "../types/ATPTypes.sol";
+import { ATPAuthority } from "../libraries/ATPAuthority.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
+import { ATPFeeRules } from "../libraries/ATPFeeRules.sol";
 import { ATPHashing } from "../libraries/ATPHashing.sol";
 import { IIntentValidator } from "../interfaces/IIntentValidator.sol";
 import { IProtocolConfigRegistry } from "../interfaces/IProtocolConfigRegistry.sol";
@@ -243,10 +245,11 @@ contract IntentValidator is IIntentValidator, IProtocolModule {
                 || fee.disputeFeeBps != 1500 || fee.selfSettlementFeeBps != 500
         ) revert InvalidFeeSnapshot();
 
-        // BH-02: Align with SettlementEngine._validateFeeSnapshot - only SIN/150 and SUPPORTED_STABLECOIN/250 are valid.
-        bool feeValid = (fee.feeClass == ATPTypes.FeeClass.SIN && fee.totalFeeBps == 150)
-            || (fee.feeClass == ATPTypes.FeeClass.SUPPORTED_STABLECOIN && fee.totalFeeBps == 250);
-        if (!feeValid) revert InvalidFeeSnapshot();
+        // BH-02: Align with SettlementEngine._validateFeeSnapshot - only SIN/150 and
+        // SUPPORTED_STABLECOIN/250 are valid.
+        if (!ATPFeeRules.isAdmittedFeeSnapshot(fee.feeClass, fee.totalFeeBps)) {
+            revert InvalidFeeSnapshot();
+        }
 
         _validatePolicies(intent, timePolicy, assetPolicy, resolutionPolicy);
 
@@ -377,38 +380,20 @@ contract IntentValidator is IIntentValidator, IProtocolModule {
         address caseAuthority = profile.caseAuthority;
         address award = profile.awardAuthority;
         bool valid = approval != address(0) && execution != address(0)
-            && caseAuthority != address(0) && _isValidAuthority(approval)
-            && _isValidAuthority(execution) && _isValidAuthority(caseAuthority) && rootBuyer != approval
+            && caseAuthority != address(0) && ATPAuthority.isValidAuthority(approval)
+            && ATPAuthority.isValidAuthority(execution)
+            && ATPAuthority.isValidAuthority(caseAuthority) && rootBuyer != approval
             && rootBuyer != execution && rootBuyer != caseAuthority && rootSeller != approval
             && rootSeller != execution && rootSeller != caseAuthority && approval != execution
-            && approval != caseAuthority && execution != caseAuthority && _isValidAuthority(award)
-            && award != approval && award != execution && award != caseAuthority
-            && award != rootBuyer && award != rootSeller;
+            && approval != caseAuthority && execution != caseAuthority
+            && ATPAuthority.isValidAuthority(award) && award != approval && award != execution
+            && award != caseAuthority && award != rootBuyer && award != rootSeller;
         if (!valid) return false;
         IArbitrationAwardAuthority committee = IArbitrationAwardAuthority(award);
         if (committee.committeeHash() != profile.awardCommitteeHash) return false;
         for (uint256 i; i < 3; ++i) {
             address member = committee.memberAt(i);
             if (member == rootBuyer || member == rootSeller) return false;
-        }
-        return true;
-    }
-
-    /// @notice Checks if an address is a valid authority contract (not an EIP-7702 delegated EOA).
-    function _isValidAuthority(address addr) private view returns (bool) {
-        if (addr.code.length == 0) return false;
-        // Check for EIP-7702 delegation designator (0xef0100)
-        if (addr.code.length >= 3) {
-            bytes memory code = addr.code;
-            // Read first 3 bytes
-            bytes32 prefix;
-            assembly ("memory-safe") {
-                prefix := mload(add(code, 32))
-            }
-            // Check first 3 bytes: 0xef0100 using mask (bytes32 = 64 hex chars = 32 bytes)
-            bytes32 mask = 0xffffff0000000000000000000000000000000000000000000000000000000000;
-            bytes32 expected = 0xef01000000000000000000000000000000000000000000000000000000000000;
-            if ((prefix & mask) == expected) return false;
         }
         return true;
     }

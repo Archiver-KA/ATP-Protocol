@@ -3,20 +3,20 @@ pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
 
-import { AssetRegistry } from "../../../src/asset/AssetRegistry.sol";
-import { ProtocolConfigRegistry } from "../../../src/config/ProtocolConfigRegistry.sol";
-import { AtomCore } from "../../../src/core/AtomCore.sol";
-import { IntentValidator } from "../../../src/core/IntentValidator.sol";
-import { DelegationManager } from "../../../src/delegation/DelegationManager.sol";
-import { ISettlementFeePolicy } from "../../../src/interfaces/ISettlementFeePolicy.sol";
-import { ATPConstants } from "../../../src/libraries/ATPConstants.sol";
-import { ATPHashing } from "../../../src/libraries/ATPHashing.sol";
-import { ArbitrationCaseManager } from "../../../src/resolution/ArbitrationCaseManager.sol";
-import { ArbitrationAwardAuthority } from "../../../src/resolution/ArbitrationAwardAuthority.sol";
-import { EscrowVault } from "../../../src/settlement/EscrowVault.sol";
-import { SettlementEngine } from "../../../src/settlement/SettlementEngine.sol";
-import { ATPTypes } from "../../../src/types/ATPTypes.sol";
-import { MockERC20 } from "../../../test/settlement/mocks/MockTokens.sol";
+import { AssetRegistry } from "../../src/asset/AssetRegistry.sol";
+import { ProtocolConfigRegistry } from "../../src/config/ProtocolConfigRegistry.sol";
+import { AtomCore } from "../../src/core/AtomCore.sol";
+import { IntentValidator } from "../../src/core/IntentValidator.sol";
+import { DelegationManager } from "../../src/delegation/DelegationManager.sol";
+import { ISettlementFeePolicy } from "../../src/interfaces/ISettlementFeePolicy.sol";
+import { ATPConstants } from "../../src/libraries/ATPConstants.sol";
+import { ATPHashing } from "../../src/libraries/ATPHashing.sol";
+import { ArbitrationCaseManager } from "../../src/resolution/ArbitrationCaseManager.sol";
+import { ArbitrationAwardAuthority } from "../../src/resolution/ArbitrationAwardAuthority.sol";
+import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
+import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
+import { ATPTypes } from "../../src/types/ATPTypes.sol";
+import { MockERC20 } from "../settlement/mocks/MockTokens.sol";
 
 contract BH02FixtureAuthority {
     function isValidSignature(bytes32, bytes calldata) external pure returns (bytes4) {
@@ -24,15 +24,19 @@ contract BH02FixtureAuthority {
     }
 }
 
-/// @dev A version-matching fee module whose snapshot passes admission but not settlement:
-///      300 BPS is within IntentValidator's `totalFeeBps <= 10_000` rule, but the Engine accepts
-///      only SIN/150 and SUPPORTED_STABLECOIN/250.
+/// @dev A version-matching fee module whose stablecoin snapshot passed admission but not
+///      settlement before BH-02: 300 BPS is within IntentValidator's `totalFeeBps <= 10_000`
+///      rule, but the Engine accepts only SIN/150 and SUPPORTED_STABLECOIN/250. Its SIN snapshot
+///      is canonical (SIN/150) so the config still passes the registry's activation-time SIN fee
+///      check and the PoC reaches admission.
 contract BH02NonCanonicalFeePolicy is ISettlementFeePolicy {
+    // forgefmt: disable-start
     address public immutable override escrowVault;
     address public immutable override sinToken;
     address public immutable override companyTreasury;
     address public immutable override ecosystemTreasury;
     address public immutable override disputeFeeTreasury;
+// forgefmt: disable-end
 
     constructor(address vault, address sin) {
         escrowVault = vault;
@@ -50,10 +54,11 @@ contract BH02NonCanonicalFeePolicy is ISettlementFeePolicy {
         return TokenStatus.ENABLED;
     }
 
-    function snapshot(address) public view override returns (ATPTypes.FeeSnapshot memory) {
+    function snapshot(address token) public view override returns (ATPTypes.FeeSnapshot memory) {
+        bool sin = token == sinToken;
         return ATPTypes.FeeSnapshot({
-            feeClass: ATPTypes.FeeClass.SUPPORTED_STABLECOIN,
-            totalFeeBps: 300,
+            feeClass: sin ? ATPTypes.FeeClass.SIN : ATPTypes.FeeClass.SUPPORTED_STABLECOIN,
+            totalFeeBps: sin ? uint16(150) : uint16(300),
             companyTreasury: companyTreasury,
             ecosystemTreasury: ecosystemTreasury,
             disputeFeeBps: 1500,
@@ -86,8 +91,7 @@ contract BH02FeeSnapshotLockTest is Test {
         vm.warp(1_000_000);
         usdc = new MockERC20("USD Coin", "USDC");
         MockERC20 sin = new MockERC20("Sinera", "SIN");
-        ProtocolConfigRegistry registry =
-            new ProtocolConfigRegistry(address(this), address(this));
+        ProtocolConfigRegistry registry = new ProtocolConfigRegistry(address(this), address(this));
         validator = new IntentValidator();
         core = new AtomCore(address(registry), address(validator));
         registry.bindAtomCore(address(core));
@@ -118,7 +122,8 @@ contract BH02FeeSnapshotLockTest is Test {
                 authorityProfileHash: arbitration.authorityProfileHash()
             })
         );
-        // Activation succeeds: the registry reads back bindings and roles, not snapshot values.
+        // Activation succeeds: the registry checks bindings, roles and the SIN snapshot (canonical
+        // here); the non-canonical USDC snapshot is only caught at admission.
         registry.activateConfig(configId);
         usdc.mint(buyer, GROSS);
         vm.prank(buyer);
@@ -126,7 +131,8 @@ contract BH02FeeSnapshotLockTest is Test {
     }
 
     function testNonCanonicalSnapshotRejectedAtAdmission() public {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
         ATPTypes.AssetPolicy memory assetPolicy =
             ATPTypes.AssetPolicy(bytes32(0), ATPTypes.AssetDisposition.NONE);
         ATPTypes.ResolutionPolicy memory resolution = ATPTypes.ResolutionPolicy(
@@ -159,7 +165,8 @@ contract BH02FeeSnapshotLockTest is Test {
     }
 
     function _create() private returns (bytes32) {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
         ATPTypes.AssetPolicy memory assetPolicy =
             ATPTypes.AssetPolicy(bytes32(0), ATPTypes.AssetDisposition.NONE);
         ATPTypes.ResolutionPolicy memory resolution = ATPTypes.ResolutionPolicy(

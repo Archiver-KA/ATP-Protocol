@@ -302,6 +302,40 @@ contract SettlementEngineTest is Test {
         engine.settle(CONFIG, atomId, BUYER, SELLER, fee, decision, _route(decision.outcome));
     }
 
+    function test_NonAdmittedFeePairRevertsAtSettlement() public {
+        bytes32 atomId = keccak256("non-admitted-fee-pair");
+        _prepare(atomId, sin, 100_000, 100);
+        ATPTypes.SettlementDecision memory decision =
+            _decision(ATPTypes.TerminalOutcome.RELEASE, 10_000, 100, 0, 0, 0);
+        _expectFeePairRejected(atomId, decision, ATPTypes.FeeClass.SIN, 250);
+        _expectFeePairRejected(atomId, decision, ATPTypes.FeeClass.SIN, 100);
+        _expectFeePairRejected(atomId, decision, ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 150);
+        _expectFeePairRejected(atomId, decision, ATPTypes.FeeClass.SUPPORTED_STABLECOIN, 300);
+        _expectFeePairRejected(atomId, decision, ATPTypes.FeeClass.NONE, 0);
+        assertFalse(engine.settled(atomId));
+
+        ATPTypes.FeeSnapshot memory fee = policy.snapshot(address(sin));
+        engine.settle(CONFIG, atomId, BUYER, SELLER, fee, decision, _route(decision.outcome));
+        assertTrue(engine.settled(atomId));
+    }
+
+    function _expectFeePairRejected(
+        bytes32 atomId,
+        ATPTypes.SettlementDecision memory decision,
+        ATPTypes.FeeClass feeClass,
+        uint16 totalFeeBps
+    ) private {
+        ATPTypes.FeeSnapshot memory fee = policy.snapshot(address(sin));
+        fee.feeClass = feeClass;
+        fee.totalFeeBps = totalFeeBps;
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                SettlementEngine.InvalidFeeSnapshot.selector, feeClass, totalFeeBps
+            )
+        );
+        engine.settle(CONFIG, atomId, BUYER, SELLER, fee, decision, _route(decision.outcome));
+    }
+
     function test_OnlyImmutableAtomCoreCanSettle() public {
         bytes32 atomId = keccak256("auth");
         _prepare(atomId, sin, 100_000, 100);

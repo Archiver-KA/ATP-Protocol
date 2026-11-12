@@ -3,19 +3,19 @@ pragma solidity 0.8.24;
 
 import { Test } from "forge-std/Test.sol";
 
-import { AssetRegistry } from "../../../src/asset/AssetRegistry.sol";
-import { ProtocolConfigRegistry } from "../../../src/config/ProtocolConfigRegistry.sol";
-import { AtomCore } from "../../../src/core/AtomCore.sol";
-import { IntentValidator } from "../../../src/core/IntentValidator.sol";
-import { DelegationManager } from "../../../src/delegation/DelegationManager.sol";
-import { ATPConstants } from "../../../src/libraries/ATPConstants.sol";
-import { ArbitrationCaseManager } from "../../../src/resolution/ArbitrationCaseManager.sol";
-import { ArbitrationAwardAuthority } from "../../../src/resolution/ArbitrationAwardAuthority.sol";
-import { EscrowVault } from "../../../src/settlement/EscrowVault.sol";
-import { SettlementEngine } from "../../../src/settlement/SettlementEngine.sol";
-import { SettlementFeePolicy } from "../../../src/settlement/SettlementFeePolicy.sol";
-import { ATPTypes } from "../../../src/types/ATPTypes.sol";
-import { MockERC20 } from "../../../test/settlement/mocks/MockTokens.sol";
+import { AssetRegistry } from "../../src/asset/AssetRegistry.sol";
+import { ProtocolConfigRegistry } from "../../src/config/ProtocolConfigRegistry.sol";
+import { AtomCore } from "../../src/core/AtomCore.sol";
+import { IntentValidator } from "../../src/core/IntentValidator.sol";
+import { DelegationManager } from "../../src/delegation/DelegationManager.sol";
+import { ATPConstants } from "../../src/libraries/ATPConstants.sol";
+import { ArbitrationCaseManager } from "../../src/resolution/ArbitrationCaseManager.sol";
+import { ArbitrationAwardAuthority } from "../../src/resolution/ArbitrationAwardAuthority.sol";
+import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
+import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
+import { SettlementFeePolicy } from "../../src/settlement/SettlementFeePolicy.sol";
+import { ATPTypes } from "../../src/types/ATPTypes.sol";
+import { MockERC20 } from "../settlement/mocks/MockTokens.sol";
 
 /// @dev Dispute authorities need real code; this fixture never asks them to sign.
 contract BH01FixtureAuthority {
@@ -69,8 +69,13 @@ contract BH01ObjectScopeInventoryTest is Test {
         vault = new EscrowVault(address(this), address(core));
         assets = new AssetRegistry(address(this), address(core));
         fees = new SettlementFeePolicy(
-            address(this), address(this), address(vault), address(sin), address(0xC011),
-            address(0xEC05), address(0xD15FEE)
+            address(this),
+            address(this),
+            address(vault),
+            address(sin),
+            address(0xC011),
+            address(0xEC05),
+            address(0xD15FEE)
         );
         fees.enableStablecoin(address(usdc));
         SettlementEngine engine =
@@ -112,20 +117,76 @@ contract BH01ObjectScopeInventoryTest is Test {
     /// A buyer labels the order CHEAP_OBJECT but reserves the premium inventory at that price.
     /// FIXED: Now rejected at admission by IntentValidator with InvalidIntent().
     function testObjectScopedSellerSessionRejectedAtAdmission() public {
+        // The session the name describes: objectScope only (no assetScope), with a unit floor.
+        bytes32 sessionId = _sellerSession(ATPTypes.DelegationLifetime.UNTIL_TIMESTAMP);
+        assertTrue(manager.isSessionActive(sessionId));
+
         _expectRevertOnCreateAndEscrow(CHEAP_OBJECT, premiumAsset);
+        // Nothing reached the session or the premium inventory.
+        assertTrue(manager.isSessionActive(sessionId));
+        assertEq(assets.assetOf(premiumAsset).available, INVENTORY);
     }
 
     /// The same mismatch passes the NO_EXPIRY "bounded scope" rule with objectScope alone.
     /// FIXED: Now rejected at admission by IntentValidator with InvalidIntent().
+    /// An object-only Seller session without `minUnitPrice` is accepted at creation (fail-closed
+    /// by design): every non-zero-quantity Seller action reverts MissingUnitPriceBound, while
+    /// zero-quantity (service) actions pass.
     function testNoExpiryObjectOnlySessionRejectedAtAdmission() public {
+        ATPTypes.DelegationTerms memory terms = _terms(ATPTypes.DelegationLifetime.NO_EXPIRY);
+        terms.actionMask = ATPConstants.SELL_ACCEPT_ORIGINAL | ATPConstants.SELL_PROPOSE_REVISION;
+        terms.minUnitPrice = 0;
+        assertEq(terms.assetScope, bytes32(0));
+        assertEq(terms.counterpartyScope, address(0));
+        assertEq(uint256(terms.validUntil), 0);
+        vm.prank(seller);
+        bytes32 sessionId = manager.createSession(terms);
+        assertTrue(manager.isSessionActive(sessionId));
+
+        // Inventory substitution never reaches the session.
         _expectRevertOnCreateAndEscrow(CHEAP_OBJECT, premiumAsset);
+
+        // Canonical non-zero-quantity Atom: admitted, but no Seller action can use the session.
+        bytes32 atomId = _createPendingWith(CHEAP_OBJECT, cheapAsset, QUANTITY);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DelegationManager.MissingUnitPriceBound.selector, ATPConstants.SELL_ACCEPT_ORIGINAL
+            )
+        );
+        vm.prank(agent);
+        core.acceptOriginalWithSession(atomId, sessionId);
+
+        ATPTypes.RevisionTerms memory revision = ATPTypes.RevisionTerms({
+            completionMode: ATPTypes.CompletionMode.ROOT_ONLY,
+            executionDuration: 1 days,
+            challengeWindow: 1 days,
+            proposalDeadline: uint64(block.timestamp + 12 hours)
+        });
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                DelegationManager.MissingUnitPriceBound.selector, ATPConstants.SELL_PROPOSE_REVISION
+            )
+        );
+        vm.prank(agent);
+        core.proposeRevisionWithSession(atomId, sessionId, revision);
+
+        (ATPTypes.AtomState state,,,) = core.atomStatus(atomId);
+        assertEq(uint8(state), uint8(ATPTypes.AtomState.PENDING_ACCEPTANCE));
+        assertEq(assets.assetOf(cheapAsset).available, INVENTORY);
+
+        // Zero-quantity (service) Atom under the same session: accepted.
+        bytes32 serviceAtomId = _createPendingWith(CHEAP_OBJECT, bytes32(0), 0);
+        vm.prank(agent);
+        core.acceptOriginalWithSession(serviceAtomId, sessionId);
+        (state,,,) = core.atomStatus(serviceAtomId);
+        assertEq(uint8(state), uint8(ATPTypes.AtomState.ACTIVE));
+        assertEq(assets.assetOf(cheapAsset).available, INVENTORY);
     }
 
     /// Control: asset scope binds the actual inventory and rejects the substitution.
     /// FIXED: Now rejected at admission by IntentValidator with InvalidIntent() (stronger than before).
     function testAssetScopeAlsoRejectedAtAdmission() public {
-        ATPTypes.DelegationTerms memory terms =
-            _terms(ATPTypes.DelegationLifetime.UNTIL_TIMESTAMP);
+        ATPTypes.DelegationTerms memory terms = _terms(ATPTypes.DelegationLifetime.UNTIL_TIMESTAMP);
         terms.assetScope = cheapAsset;
         vm.prank(seller);
         manager.createSession(terms);
@@ -134,7 +195,8 @@ contract BH01ObjectScopeInventoryTest is Test {
     }
 
     function _expectRevertOnCreateAndEscrow(bytes32 objectRef, bytes32 assetId) private {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
         ATPTypes.AssetPolicy memory assetPolicy =
             ATPTypes.AssetPolicy(assetId, ATPTypes.AssetDisposition.ENTITLE_BUYER);
         ATPTypes.ResolutionPolicy memory resolution = _resolution();
@@ -220,9 +282,19 @@ contract BH01ObjectScopeInventoryTest is Test {
     }
 
     function _createPending(bytes32 objectRef, bytes32 assetId) private returns (bytes32) {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
-        ATPTypes.AssetPolicy memory assetPolicy =
-            ATPTypes.AssetPolicy(assetId, ATPTypes.AssetDisposition.ENTITLE_BUYER);
+        return _createPendingWith(objectRef, assetId, QUANTITY);
+    }
+
+    /// @dev `quantity == 0` builds the canonical zero-quantity asset policy (no asset, NONE).
+    function _createPendingWith(bytes32 objectRef, bytes32 assetId, uint256 quantity)
+        private
+        returns (bytes32)
+    {
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.AssetPolicy memory assetPolicy = quantity == 0
+            ? ATPTypes.AssetPolicy(bytes32(0), ATPTypes.AssetDisposition.NONE)
+            : ATPTypes.AssetPolicy(assetId, ATPTypes.AssetDisposition.ENTITLE_BUYER);
         ATPTypes.ResolutionPolicy memory resolution = _resolution();
         ATPTypes.AtomIntent memory intent = ATPTypes.AtomIntent({
             profileId: PROFILE,
@@ -231,7 +303,7 @@ contract BH01ObjectScopeInventoryTest is Test {
             payer: buyer,
             refundBeneficiary: buyer,
             objectRef: objectRef,
-            quantity: QUANTITY,
+            quantity: quantity,
             settlementToken: address(usdc),
             grossValue: QUANTITY * CHEAP_UNIT_FLOOR,
             acceptanceMode: ATPTypes.AcceptanceMode.SELLER,
@@ -243,7 +315,7 @@ contract BH01ObjectScopeInventoryTest is Test {
             commercialPolicyHash: keccak256("bh01-terms"),
             configId: configId,
             intentDeadline: uint64(block.timestamp + 1 days),
-            intentSalt: uint256(keccak256(abi.encode(objectRef, assetId, block.number)))
+            intentSalt: uint256(keccak256(abi.encode(objectRef, assetId, quantity, block.number)))
         });
         vm.prank(buyer);
         return core.createAndEscrow(intent, timePolicy, assetPolicy, resolution, "", "", "", "");

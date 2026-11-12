@@ -13,10 +13,13 @@ import { abis } from './generated.js';
 import type { AssetPolicy, AtomIntent, ResolutionPolicy, TimePolicy } from './model.js';
 import { atomId, hashStruct, typedData } from './hashing.js';
 import { address, equalAddress, hex, requireCondition, uint } from './validation.js';
+import { assertAdmittedFeeSnapshot } from './fees.js';
 import { AtpError, asAtpError } from './errors.js';
 import {
+  authorityEndpointsAt,
   binding,
   callAt,
+  canonicalAssetIdAt,
   confirmObservation,
   rawRequest,
   readAtom,
@@ -425,6 +428,8 @@ export async function prepareCreation(
     [input.intent.settlementToken],
     observation,
   )) as import('./model.js').FeeSnapshot;
+  // BH-02: admission accepts exactly the snapshots the SettlementEngine can later settle.
+  assertAdmittedFeeSnapshot(fee);
   requireCondition(
     input.intent.timePolicyHash === hashStruct('TimePolicy', input.timePolicy) &&
       input.intent.assetPolicyHash === hashStruct('AssetPolicy', input.assetPolicy) &&
@@ -447,6 +452,20 @@ export async function prepareCreation(
       : asset.assetId !== zeroHash && asset.releaseDisposition > 0,
     'Invalid asset policy',
   );
+  if (input.intent.quantity > 0n) {
+    // BH-01: a nonzero quantity binds the signed inventory to the seller and object label.
+    const expectedAssetId = await canonicalAssetIdAt(
+      client,
+      config.assetRegistry,
+      input.intent.rootSeller,
+      input.intent.objectRef,
+      observation,
+    );
+    requireCondition(
+      asset.assetId === expectedAssetId,
+      'Asset must equal AssetRegistry.assetIdFor(rootSeller, objectRef)',
+    );
+  }
   requireCondition(
     r.openingMode === 1
       ? r.authorityProfileHash === zeroHash &&
@@ -458,6 +477,8 @@ export async function prepareCreation(
           r.negotiationWindow > 0n,
     'Invalid resolution preset',
   );
+  // BH-03: dispute authority endpoints must be deployed contracts, not EIP-7702 delegated EOAs.
+  if (r.openingMode === 2) await authorityEndpointsAt(client, config, observation);
   const sellerSignature = input.sellerSignature ?? '0x',
     buyerSignature = input.buyerSignature ?? '0x';
   requireCondition(

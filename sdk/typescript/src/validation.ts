@@ -35,3 +35,18 @@ export function equalAddress(a: Address, b: Address): boolean {
 export function requireCondition(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
+/** EIP-7702 delegation designator prefix (`0xef0100` + 20-byte delegate address). */
+export const EIP7702_DESIGNATOR_PREFIX = '0xef0100';
+/** True when deployed code is an EIP-7702 delegation designator, i.e. a delegated EOA. */
+export function isDelegationDesignator(code: Hex): boolean {
+  hex(code);
+  return code.length >= 2 + 3 * 2 && code.toLowerCase().startsWith(EIP7702_DESIGNATOR_PREFIX);
+}
+/**
+ * Mirrors the ATP `_isValidAuthority` admission rule (commit ba2491a, BH-03): an authority
+ * endpoint must have nonzero runtime code whose first three bytes are not `0xef0100`.
+ */
+export function isContractAuthorityCode(code: Hex): boolean {
+  hex(code);
+  return code.length > 2 && !isDelegationDesignator(code);
+}
