@@ -85,8 +85,21 @@ Library agreement:
 Run 43142188454 on `1c8fc15`: green. The first full run on this change (43139972972) passed 361
 of 365 tests; the four failures were in the new tests only (a `testFail`-prefixed name, which
 Foundry no longer allows, and three `vm.etch` calls with malformed `ef01` prefixes) and were
-fixed without touching `src/`. The `forge fmt --check` step is non-gating and its output has not
-been applied.
+fixed without touching `src/`.
+
+## Formatter pass (follow-up)
+
+`forge fmt` (v1.7.1, as in CI) now passes and `forge fmt --check` is a gating step right after
+the forge build. The tree needed changes in four test files only (`test/bughunter/BH01*`,
+`BH02*`, `BH03AuthorityRejection`, `BH03CodeLengthAuthority`); nothing under `src/` or `lib/`
+changed, so the SDK source pin stays `8782011` and no bytecode or manifest digest changed.
+`test/` is not part of the pinned manifest.
+
+`BH02FeeSnapshotLock.t.sol` needed a workaround: with the five `address public immutable
+override` declarations of `BH02NonCanonicalFeePolicy`, forge fmt 1.7.1 indents the whole next
+contract and never converges (each pass flips one statement back and forth). Those declarations
+are wrapped in `// forgefmt: disable-start` / `disable-end`; the rest of the file is formatted by
+the tool. Green run on the formatter commit: 43226657187 (commit 5cc0b2b).
 - Authority call sites: already covered by `test/bughunter/BH03AuthorityRejection.t.sol`. It
   covers the designator, empty code and a positive control at all three sites, in every role.
 - Fee sites: `testValidatorAdmitsOnlyCanonicalFeeClassBpsPairs` (`PolicyConfigV21.t.sol:702`)
