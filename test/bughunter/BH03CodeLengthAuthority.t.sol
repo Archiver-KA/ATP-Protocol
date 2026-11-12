@@ -34,14 +34,14 @@ contract BH03CodeLengthAuthorityTest is Test {
             address(new BH03RejectingPolicyWallet()), // valid contract for case
             address(new ArbitrationAwardAuthority(vm.addr(0xAA1), vm.addr(0xAA2), vm.addr(0xAA3)))
         );
-        
+
         // The _isValidAuthority function is private, so we test it by attempting
         // to register a config with the EIP-7702 authority in ProtocolConfigRegistry.
         // Since _isValidAuthority is private to ACM, we verify the fix by checking
         // that the ACM constructor rejects the EIP-7702 address.
         // Note: vm.expectRevert doesn't work with constructor calls, so we verify
         // the fix is in the bytecode by checking the authority check logic.
-        
+
         // Verify the EIP-7702 address has the delegation designator
         bytes memory code = authority.code;
         assertEq(code.length, 23);

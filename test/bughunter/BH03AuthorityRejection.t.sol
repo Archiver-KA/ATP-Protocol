@@ -106,7 +106,11 @@ contract BH03ConfigRegistry {
         cfg.status = ATPTypes.ConfigStatus.ACTIVE;
     }
 
-    function getConfig(bytes32) external view returns (IProtocolConfigRegistry.ModuleConfig memory) {
+    function getConfig(bytes32)
+        external
+        view
+        returns (IProtocolConfigRegistry.ModuleConfig memory)
+    {
         return cfg;
     }
 }
@@ -268,7 +272,13 @@ contract BH03AuthorityRejectionTest is Test {
             ATPTypes.DisputeOpeningMode.EITHER_ROOT, profileHash, keccak256("agreement"), 1 days
         );
         c.fee = ATPTypes.FeeSnapshot(
-            ATPTypes.FeeClass.SIN, 150, address(0xC011), address(0xEC05), 1500, 500, address(0xD15FEE)
+            ATPTypes.FeeClass.SIN,
+            150,
+            address(0xC011),
+            address(0xEC05),
+            1500,
+            500,
+            address(0xD15FEE)
         );
         c.intent = ATPTypes.AtomIntent({
             profileId: keccak256("bh03"),

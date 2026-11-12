@@ -69,8 +69,13 @@ contract BH01ObjectScopeInventoryTest is Test {
         vault = new EscrowVault(address(this), address(core));
         assets = new AssetRegistry(address(this), address(core));
         fees = new SettlementFeePolicy(
-            address(this), address(this), address(vault), address(sin), address(0xC011),
-            address(0xEC05), address(0xD15FEE)
+            address(this),
+            address(this),
+            address(vault),
+            address(sin),
+            address(0xC011),
+            address(0xEC05),
+            address(0xD15FEE)
         );
         fees.enableStablecoin(address(usdc));
         SettlementEngine engine =
@@ -181,8 +186,7 @@ contract BH01ObjectScopeInventoryTest is Test {
     /// Control: asset scope binds the actual inventory and rejects the substitution.
     /// FIXED: Now rejected at admission by IntentValidator with InvalidIntent() (stronger than before).
     function testAssetScopeAlsoRejectedAtAdmission() public {
-        ATPTypes.DelegationTerms memory terms =
-            _terms(ATPTypes.DelegationLifetime.UNTIL_TIMESTAMP);
+        ATPTypes.DelegationTerms memory terms = _terms(ATPTypes.DelegationLifetime.UNTIL_TIMESTAMP);
         terms.assetScope = cheapAsset;
         vm.prank(seller);
         manager.createSession(terms);
@@ -191,7 +195,8 @@ contract BH01ObjectScopeInventoryTest is Test {
     }
 
     function _expectRevertOnCreateAndEscrow(bytes32 objectRef, bytes32 assetId) private {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
         ATPTypes.AssetPolicy memory assetPolicy =
             ATPTypes.AssetPolicy(assetId, ATPTypes.AssetDisposition.ENTITLE_BUYER);
         ATPTypes.ResolutionPolicy memory resolution = _resolution();
@@ -285,7 +290,8 @@ contract BH01ObjectScopeInventoryTest is Test {
         private
         returns (bytes32)
     {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
+        ATPTypes.TimePolicy memory timePolicy =
+            ATPTypes.TimePolicy(1 days, 12 hours, 1 days, 1 days);
         ATPTypes.AssetPolicy memory assetPolicy = quantity == 0
             ? ATPTypes.AssetPolicy(bytes32(0), ATPTypes.AssetDisposition.NONE)
             : ATPTypes.AssetPolicy(assetId, ATPTypes.AssetDisposition.ENTITLE_BUYER);

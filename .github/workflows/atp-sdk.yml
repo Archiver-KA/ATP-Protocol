@@ -43,17 +43,9 @@ jobs:
       - name: Build pinned contracts
         working-directory: .
         run: forge build --sizes --skip test --skip script
-      - name: TEMP fmt diff
+      - name: Check Solidity formatting
         working-directory: .
-        shell: bash
-        run: |
-          forge fmt
-          echo "===== BEGIN FMT DIFF ====="
-          git diff -U0
-          echo "===== END FMT DIFF ====="
-          git diff --stat
-          git checkout -- .
-          exit 1
+        run: forge fmt --check
       - run: npm ci
       # Review aid only: regenerate from the freshly built contracts, print the patch and keep
       # copies as an artifact, then restore the committed bytes so `npm run verify` below still
