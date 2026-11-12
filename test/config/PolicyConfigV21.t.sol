@@ -645,7 +645,7 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
             assertEq(registry.activeConfigId(), configId);
         }
 
-        function testFailedSinSnapshotActivationLeavesPreviousActiveConfigUntouched() external {
+        function testRejectedSinSnapshotActivationLeavesPreviousActiveConfigUntouched() external {
             bytes32 previousId = registry.registerConfig(validConfig);
             registry.activateConfig(previousId);
 

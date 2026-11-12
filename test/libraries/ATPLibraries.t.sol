@@ -67,10 +67,9 @@ contract ATPLibrariesTest is Test {
         _expectAuthority(hex"", false);
         _expectAuthority(hex"00", true);
         _expectAuthority(hex"ef", true);
-        _expectAuthority(hex"ef01", true); // shorter than the 3-byte prefix: legacy accepted it
-        _expectAuthority(hex"ef0100", false);
+        // Foundry's vm.etch only accepts code starting with 0xef01 when it is a well-formed
+        // 23-byte EIP-7702 designator, so shorter or malformed 0xef01 prefixes cannot be etched.
         _expectAuthority(abi.encodePacked(hex"ef0100", address(harness)), false); // 23 bytes
-        _expectAuthority(hex"ef0101", true);
         _expectAuthority(hex"ef0000", true);
         _expectAuthority(hex"00ef0100", true);
         assertTrue(harness.isValidAuthority(address(harness)));
@@ -78,12 +77,14 @@ contract ATPLibrariesTest is Test {
     }
 
     function testFuzz_AuthorityRuleMatchesLegacy(bytes memory code) public {
+        // See testAuthorityRuleEdgeCases: 0xef01-prefixed code is covered by the designator fuzz.
+        vm.assume(code.length < 2 || code[0] != 0xef || code[1] != 0x01);
         vm.etch(TARGET, code);
         assertEq(harness.isValidAuthority(TARGET), harness.legacyIsValidAuthority(TARGET));
     }
 
-    function testFuzz_DesignatorPrefixAlwaysRejected(bytes memory tail) public {
-        vm.etch(TARGET, abi.encodePacked(hex"ef0100", tail));
+    function testFuzz_DesignatorPrefixAlwaysRejected(address delegate) public {
+        vm.etch(TARGET, abi.encodePacked(hex"ef0100", delegate));
         assertFalse(harness.isValidAuthority(TARGET));
         assertFalse(harness.legacyIsValidAuthority(TARGET));
     }
