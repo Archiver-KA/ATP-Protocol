@@ -53,12 +53,10 @@ jobs:
           git show 727c283:$O > /tmp/G.sol; wc -l /tmp/G.sol
           mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
           mk 20 '33,37s#public immutable override#public override immutable#'
-          mk 21 '33i// forgefmt: disable-start
-37a// forgefmt: disable-end'
+          mk 21 -e '33i// forgefmt: disable-start' -e '37a// forgefmt: disable-end'
           mk 22 '33s#public immutable override#public override immutable#'
           mk 23 '34,37s#public immutable override#public override immutable#'
-          mk 24 '32i// forgefmt: disable-start
-71a// forgefmt: disable-end'
+          mk 24 -e '32i// forgefmt: disable-start' -e '71a// forgefmt: disable-end'
           for n in 20 21 22 23 24; do
             f=test/bughunter/V$n.t.sol
             cp $f /tmp/V$n.orig
