@@ -53,12 +53,13 @@ jobs:
           git show 727c283:$O > /tmp/G.sol; wc -l /tmp/G.sol
           mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
           mk 1
-          mk 7 '89,129d'
-          mk 8 '133,162d'
-          mk 9 '166,194d'
-          mk 10 '21,72d'
-          mk 11 '89,129d;133,162d;166,194d'
-          for n in 1 7 8 9 10 11; do
+          mk 12 '21,26d'
+          mk 13 '55,67d'
+          mk 14 '33,38d'
+          mk 15 '39,46d'
+          mk 16 '68,70d'
+          mk 17 '47,54d'
+          for n in 1 12 13 14 15 16 17; do
             f=test/bughunter/V$n.t.sol
             cp $f /tmp/V$n.orig
             forge fmt $f >/dev/null 2>&1
