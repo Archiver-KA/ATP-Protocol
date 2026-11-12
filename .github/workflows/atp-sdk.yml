@@ -49,7 +49,8 @@ jobs:
           #!/usr/bin/env bash
           set +e
           O=test/bughunter/BH02FeeSnapshotLock.t.sol
-          git show 727c283:$O > /tmp/G.sol
+          git fetch -q --depth=1 origin 727c283 || git fetch -q --unshallow origin
+          git show 727c283:$O > /tmp/G.sol; wc -l /tmp/G.sol
           mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
           mk 1
           mk 2 '73,74d'
