@@ -72,11 +72,21 @@ New activation tests (`test/config/PolicyConfigV21.t.sol`):
 Library agreement:
 
 - `test/libraries/ATPLibraries.t.sol` (new). A harness puts each library next to a verbatim copy
-  of the code it replaced. The tests are edge cases (empty, 1 and 2 bytes, `ef0100`, a 23-byte
-  designator, `ef0101`, `ef0000`, `00ef0100`, a real contract), a fuzz test that the authority
-  rule matches the legacy code for arbitrary etched code, a fuzz test that an `ef0100` prefix is
-  always rejected, an exhaustive class-by-bps table for the fee rule, and a fuzz test of the fee
-  rule.
+  of the code it replaced. The tests are edge cases (empty, 1 byte, a 23-byte designator,
+  `ef0000`, `00ef0100`, a real contract), a fuzz test that the authority rule matches the legacy
+  code for arbitrary etched code that does not start with `ef01`, a fuzz test that a 23-byte
+  `ef0100` designator for any delegate is rejected, an exhaustive class-by-bps table for the fee
+  rule, and a fuzz test of the fee rule. Foundry's `vm.etch` only accepts `ef01`-prefixed code
+  when it is a well-formed 23-byte designator, so short or malformed `ef01` prefixes (for example
+  the 2-byte `ef01` or `ef0101`) are not exercised.
+
+## CI result
+
+Run 43142188454 on `1c8fc15`: green. The first full run on this change (43139972972) passed 361
+of 365 tests; the four failures were in the new tests only (a `testFail`-prefixed name, which
+Foundry no longer allows, and three `vm.etch` calls with malformed `ef01` prefixes) and were
+fixed without touching `src/`. The `forge fmt --check` step is non-gating and its output has not
+been applied.
 - Authority call sites: already covered by `test/bughunter/BH03AuthorityRejection.t.sol`. It
   covers the designator, empty code and a positive control at all three sites, in every role.
 - Fee sites: `testValidatorAdmitsOnlyCanonicalFeeClassBpsPairs` (`PolicyConfigV21.t.sol:702`)
