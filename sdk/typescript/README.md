@@ -2,7 +2,7 @@
 
 Typed consumer SDK for ATP Protocol **2.4.0**, with explicit preparation,
 simulation, wallet submission and readback.
-Source: Archiver-KA/ATP-Protocol@ba2491a.
+Source: Archiver-KA/ATP-Protocol@8782011.
 Normative docs: Archiver-KA/ATP-Protocol-Docs@96103c0.
 
 The authoritative protocol verdict remains

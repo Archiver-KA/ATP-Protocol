@@ -124,7 +124,7 @@ const provenance =
     {
       protocolVersion: '2.4.0',
       sourceRepository: 'Archiver-KA/ATP-Protocol',
-      sourceCommit: 'ba2491a246ebcd70ff83d2f8a580d13d3fe5fc07',
+      sourceCommit: '8782011bb02bcf48db3fef4557dd4cca71e6103c',
       documentationRepository: 'Archiver-KA/ATP-Protocol-Docs',
       documentationCommit: '96103c0da36fd27225a9aaa57913718ec4d676d9',
       pinnedSourceFileCount: Object.keys(expectedSources).length,
