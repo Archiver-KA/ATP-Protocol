@@ -24,13 +24,13 @@
     },
     "IntentValidator": {
       "abiSHA256": "2c77c807dad517ffc7103e77685494f0a9bb0f6e1e8b215ea488dc536c9ceb06",
-      "creationBytecodeSHA256": "342203ba0922cfb14e79d00b78fbbbd48165c31ff8bd6462b78cbdd093088c79",
-      "templateRuntimeSHA256": "05f6f82e03d8d3fb63e0148a1ccc9b979b9cf73dacbf062489dcdee88839a90d"
+      "creationBytecodeSHA256": "16ca6dd349bfd75908feb8d7d148c73e6720767f80cb599b8628f845aabc1d6b",
+      "templateRuntimeSHA256": "d36660ec3c62e4c47bbb8c258aebc877e33d0684e78c713d7e565f4a64e620c1"
     },
     "ProtocolConfigRegistry": {
       "abiSHA256": "98155b56c218667a3b55a0e28bd4dfd0a0fd6deca8056581a00a016088bd1755",
-      "creationBytecodeSHA256": "fd3156cdd767c74c361281dfd5da5aac49e27c447c690d1c679bb082ea8bda20",
-      "templateRuntimeSHA256": "f584855ef364363120659eeee2763a91c3faa08defd0b769a90e937aba406188"
+      "creationBytecodeSHA256": "98716c1b5bb6d21d18dac1f44be69978d233fe2ff88b46d8f9e43f89b1ed1fb2",
+      "templateRuntimeSHA256": "dc35e85e368247d34a580cc61dbf0e02247d274786361a998b5092aa2434ce4a"
     },
     "AssetRegistry": {
       "abiSHA256": "85e7d3d42199136477368e94e27993474777b72f4469e37b04b5055ef29fa916",
@@ -49,8 +49,8 @@
     },
     "SettlementEngine": {
       "abiSHA256": "56aee769409af23d4ef6c0656434f43a99519dc971602337ca260463fa565f55",
-      "creationBytecodeSHA256": "d207c5cd9c5fcb9358d62925fe9c8894247da12fcdbda07280c35573cc0a288f",
-      "templateRuntimeSHA256": "cda2cd6a2a9cb493e61759cccfe70dea1af46f0791bf4e67062312bbf89a1eb5"
+      "creationBytecodeSHA256": "516cbf5daf12440ddca7807779c4522e6454c99670952701d08fa2afea9e5a3c",
+      "templateRuntimeSHA256": "ca39f98a4361d84cb908b781f05dbbdde48d0c6c8d62a2c0bc7e8ca35c574f11"
     },
     "DelegationManager": {
       "abiSHA256": "81b2137ecd09240705404144c02f88c8b360c5bd5f0e09b0642d57ea38dcb7e3",
@@ -69,8 +69,8 @@
     },
     "ArbitrationCaseManager": {
       "abiSHA256": "678677d8786d0660107235ac9a11742f42f01cc65b1e98ae7fef6775fc889f58",
-      "creationBytecodeSHA256": "5a0e5d5a74466c91c9acb6dac6e18a1768dbb2b161e328b4bba8eb1789f5150b",
-      "templateRuntimeSHA256": "5a0a5ab430daa702243662623d6e36d774fcfab0a9e94e136441b70d2418e05b"
+      "creationBytecodeSHA256": "b662f0616ac2de19dbfa5dcc3442955a9b467f14d71559638501c197e4e642e7",
+      "templateRuntimeSHA256": "cbe229dac37818e202b239c47f5ea5896de0b91b10600fa8fd06fad7e3008233"
     },
     "ArbitrationAwardAuthority": {
       "abiSHA256": "5700c5b078153b5707e5682e1df706406b0584f945ee035d431099e95e0e0a30",
