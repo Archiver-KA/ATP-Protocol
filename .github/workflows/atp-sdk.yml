@@ -46,7 +46,7 @@ jobs:
       - name: TEMP diag
         working-directory: .
         run: |
-          bash .github/diag.sh
+          bash .github/workflows/diag.sh
           exit 1
       - run: npm ci
       # Review aid only: regenerate from the freshly built contracts, print the patch and keep
