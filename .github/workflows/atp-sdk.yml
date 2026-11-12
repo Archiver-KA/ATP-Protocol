@@ -43,29 +43,9 @@ jobs:
       - name: Build pinned contracts
         working-directory: .
         run: forge build --sizes --skip test --skip script
-      - name: TEMP diag
+      - name: Check Solidity formatting
         working-directory: .
-        run: |
-          #!/usr/bin/env bash
-          set +e
-          O=test/bughunter/BH02FeeSnapshotLock.t.sol
-          git fetch -q --depth=1 origin 727c283 || git fetch -q --unshallow origin
-          git show 727c283:$O > /tmp/G.sol; wc -l /tmp/G.sol
-          mk(){ n=$1; shift; cp /tmp/G.sol test/bughunter/V$n.t.sol; if [ $# -gt 0 ]; then sed -i "$@" test/bughunter/V$n.t.sol; fi; }
-          mk 21 -e '33i// forgefmt: disable-start' -e '37a// forgefmt: disable-end'
-          for n in 21; do
-            f=test/bughunter/V$n.t.sol
-            cp $f /tmp/V$n.orig
-            forge fmt $f >/dev/null 2>&1
-            echo "=== V$n pass1: $(diff /tmp/V$n.orig $f | grep -c '^[<>]') changed lines; indent-of-contract: $(grep -n 'contract BH02FeeSnapshotLockTest' $f | head -1)"
-            cp $f /tmp/V$n.p1
-            forge fmt $f >/dev/null 2>&1
-            diff -U0 /tmp/V$n.orig /tmp/V$n.p1
-          echo "    pass2 vs pass1: $(diff /tmp/V$n.p1 $f | grep -c '^[<>]') changed lines"
-            forge fmt --check $f >/dev/null 2>&1; echo "    check rc=$?"
-          done
-          rm -f test/bughunter/V*.t.sol
-          exit 1
+        run: forge fmt --check
       - run: npm ci
       # Review aid only: regenerate from the freshly built contracts, print the patch and keep
       # copies as an artifact, then restore the committed bytes so `npm run verify` below still
