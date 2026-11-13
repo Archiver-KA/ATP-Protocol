@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { encodeFunctionResult, decodeFunctionData, keccak256, zeroHash } from 'viem';
+import {
+  encodeErrorResult,
+  encodeFunctionResult,
+  decodeFunctionData,
+  keccak256,
+  zeroHash,
+} from 'viem';
 import { abis } from '../src/generated.js';
 import { inspectDeployment, verifyDeployment } from '../src/read.js';
 import { createAtpClient } from '../src/client.js';
@@ -45,6 +51,8 @@ type World = {
   version?: string;
   backlink?: string;
   stored?: typeof config;
+  /** The registry reverts for the pinned id, as it does for an id it does not hold. */
+  unknownConfig?: boolean;
 };
 function mock(world: World = {}) {
   const calls: any[] = [];
@@ -70,6 +78,15 @@ function mock(world: World = {}) {
             : decoded.functionName === 'getConfig'
               ? (world.stored ?? config)
               : undefined;
+      if (decoded.functionName === 'getConfig' && world.unknownConfig)
+        throw Object.assign(new Error('execution reverted'), {
+          code: 3,
+          data: encodeErrorResult({
+            abi: abis.ProtocolConfigRegistry,
+            errorName: 'ConfigNotFound',
+            args: [deployment.configId],
+          }),
+        });
       return encodeFunctionResult({ abi, functionName: decoded.functionName, result } as any);
     },
   };
@@ -171,6 +188,23 @@ it('C8 separates version, registry link and configuration id', async () => {
     expect(await verdict(world)).toBe('Version, registry or config mismatch');
 });
 
+it('C8 a registry that does not hold the pinned id is a configuration mismatch', async () => {
+  const world = { unknownConfig: true };
+  const r = await inspectDeployment(mock(world).rpc, deployment);
+  expect(r.ok).toBe(false);
+  expect(r.config).toBeUndefined();
+  expect(row(r, 'configId')).toMatchObject({ status: 'mismatch', observed: null });
+  expect(row(r, 'protocolVersion').status).toBe('match');
+  expect(row(r, 'registryLink').status).toBe('match');
+  expect(
+    r.checks.filter((c) => c.kind === 'configBinding').every((c) => c.status === 'unchecked'),
+  ).toBe(true);
+  // Verification still throws the revert itself, as it did before the inspection existed.
+  await expect(verifyDeployment(mock(world).rpc, deployment)).rejects.toMatchObject({
+    code: 'PROTOCOL_REVERT',
+  });
+});
+
 it('C8 names the module the configuration binds to another address', async () => {
   const dep = {
     ...deployment,
@@ -212,6 +246,7 @@ it('C8 ok is true exactly when verification succeeds', async () => {
     [{ version: '9.9.9' }, deployment],
     [{ backlink: a(77) }, deployment],
     [{ stored: { ...config, escrowVault: a(33) } }, deployment],
+    [{ unknownConfig: true }, deployment],
     [{}, { ...deployment, configId: ('0x' + '02'.repeat(32)) as any }],
     [
       {},

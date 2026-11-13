@@ -154,6 +154,8 @@ export async function readView<
  * One comparison made while checking a deployment against its pinned record.
  * - `runtime`: the code at a module's address hashes to the pinned runtime hash. `observed` is
  *   null when the address has no code.
+ *   For `configId`, `observed` is null when the registry reverts for the pinned id, which is
+ *   how it answers for an id it does not hold.
  * - `protocolVersion`, `registryLink`, `configId`: AtomCore reports this SDK's protocol version,
  *   AtomCore points at the pinned registry, and the configuration stored under the pinned id
  *   hashes back to that id.
@@ -199,7 +201,7 @@ async function collectDeploymentChecks(
   client: PublicClient,
   deployment: Deployment,
   options: ReadOptions,
-): Promise<DeploymentInspection> {
+): Promise<DeploymentInspection & { readonly configRevert?: AtpError }> {
   const observation = await observe(client, deployment, options);
   const entries = Object.entries(deployment.modules) as [ModuleName, RuntimeBinding | undefined][];
   const runtime: DeploymentCheck[] = await Promise.all(
@@ -248,6 +250,7 @@ async function collectDeploymentChecks(
     }
     return { ok: false, checks, observation };
   }
+  let configRevert: AtpError | undefined;
   const [version, backlink, config] = await Promise.all([
     callAt(client, core, abis.AtomCore, 'protocolVersion', [], observation),
     callAt(client, core, abis.AtomCore, 'configRegistry', [], observation),
@@ -258,8 +261,44 @@ async function collectDeploymentChecks(
       'getConfig',
       [deployment.configId],
       observation,
-    ),
+    ).catch((error: unknown) => {
+      // The registry reverts for an id it does not hold. That is an answer about the pinned id,
+      // not a failure to read, so it becomes a row; any other failure is still thrown.
+      const typed = asAtpError(error);
+      if (typed.code !== 'PROTOCOL_REVERT') throw typed;
+      configRevert = typed;
+      return undefined;
+    }),
   ]);
+  if (configRevert) {
+    checks.push(
+      {
+        kind: 'protocolVersion',
+        status: version === PROTOCOL_VERSION ? 'match' : 'mismatch',
+        expected: PROTOCOL_VERSION,
+        observed: String(version),
+      },
+      {
+        kind: 'registryLink',
+        status: equalAddress(backlink as Address, registry) ? 'match' : 'mismatch',
+        expected: registry,
+        observed: backlink as Address,
+      },
+      { kind: 'configId', status: 'mismatch', expected: deployment.configId, observed: null },
+    );
+    for (const [name] of CONFIG_BOUND_MODULES) {
+      const configured = deployment.modules[name];
+      if (configured)
+        checks.push({
+          kind: 'configBinding',
+          module: name,
+          status: 'unchecked',
+          expected: configured.address,
+          observed: null,
+        });
+    }
+    return { ok: false, checks, observation, configRevert };
+  }
   const cfg = config as ContractFunctionReturnType<
     typeof abis.ProtocolConfigRegistry,
     'view',
@@ -322,16 +361,20 @@ export async function inspectDeployment(
   deployment: Deployment,
   options: ReadOptions = {},
 ): Promise<DeploymentInspection> {
-  const inspection = await collectDeploymentChecks(client, deployment, options);
-  await confirmObservation(client, inspection.observation);
-  return inspection;
+  const { ok, checks, config, observation } = await collectDeploymentChecks(
+    client,
+    deployment,
+    options,
+  );
+  await confirmObservation(client, observation);
+  return config === undefined ? { ok, checks, observation } : { ok, checks, config, observation };
 }
 export async function verifyDeployment(
   client: PublicClient,
   deployment: Deployment,
   options: ReadOptions = {},
 ) {
-  const { checks, config, observation } = await collectDeploymentChecks(
+  const { checks, config, observation, configRevert } = await collectDeploymentChecks(
     client,
     deployment,
     options,
@@ -340,6 +383,8 @@ export async function verifyDeployment(
     checks.find((c) => c.kind === kind && c.status === 'mismatch');
   const runtime = failed('runtime');
   if (runtime) throw new AtpError('DEPLOYMENT_MISMATCH', 'Runtime mismatch: ' + runtime.module);
+  // A registry that reverts for the pinned id is thrown as that revert, as it always was.
+  if (configRevert) throw configRevert;
   if (failed('protocolVersion') || failed('registryLink') || failed('configId'))
     throw new AtpError('DEPLOYMENT_MISMATCH', 'Version, registry or config mismatch');
   const bound = failed('configBinding');
