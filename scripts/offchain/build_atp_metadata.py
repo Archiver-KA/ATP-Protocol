@@ -24,6 +24,7 @@ ZERO_ADDRESS = "0x" + "00" * 20
 ZERO_HASH = "0x" + "00" * 32
 MAX_ASSERTION_BYTES = 1_048_576
 SCHEMA_VERSION = 2
+SELLER_PAID_SIN_SCHEMA_VERSION = 3
 RECEIPT_FIELDS = (
     ("atomId", "bytes32"), ("configId", "bytes32"), ("rootBuyer", "address"),
     ("rootSeller", "address"), ("objectRef", "bytes32"), ("assetId", "bytes32"),
@@ -81,6 +82,8 @@ FINAL_EVENT = (
     "AtomFinalized(bytes32,uint8,bytes32,uint8,address,bytes32,"
     "uint256,uint256,uint256,uint256,uint256)"
 )
+SIN_SALE_FEE_EVENT = "SinSaleFeePaid(bytes32,address,address,uint256,uint256)"
+SIN_SALE_FEE_FIELDS = (("companyFee", "uint256"), ("ecosystemFee", "uint256"))
 ASSET_EVENT = "AssetSettled(bytes32,bytes32,address,uint256,uint256,uint256,uint256)"
 FINAL_FIELDS = (
     ("route", "uint8"), ("finalizedBy", "address"), ("decisionHash", "bytes32"),
@@ -298,6 +301,34 @@ def normalized_assertions(assertions: dict | None, publisher: str, atom_key: str
             "rwaBinding": rwa, "parentAtomKeys": parents, "claims": claims}
 
 
+def sin_sale_fee_evidence(rpc, hashes, projection, config, receipt, pin, amounts, escrow):
+    """Match the separate SIN debit to the same settlement and its immutable fee policy."""
+    engine = config["settlementEngine"]
+    logs = matching_logs(receipt, engine, hashes.keccak(SIN_SALE_FEE_EVENT.encode()), projection["atomId"])
+    if not logs:
+        return None
+    require(len(logs) == 1 and len(logs[0]["topics"]) == 4, "Expected one SIN sale fee event")
+    require(projection["route"] in (1, 2, 3) and not projection["disputeOpened"]
+            and projection["outcome"] == 1 and projection["sellerShareBps"] == 10000
+            and amounts["sellerOut"] == escrow["amount"]
+            and all(amounts[field] == 0 for field in ("buyerOut", "companyFee", "ecosystemFee", "heldDisputeFee")),
+            "SIN sale fee requires full ordinary stablecoin release")
+    policy = config["feePolicy"]
+    require(policy != ZERO_ADDRESS and get_address(rpc, hashes, engine, "feePolicy()", pin) == policy,
+            "SIN fee policy backlink mismatch")
+    sin = get_address(rpc, hashes, policy, "sinToken()", pin)
+    log = logs[0]
+    require(sin not in (ZERO_ADDRESS, escrow["token"])
+            and hex_value(log["topics"][2], 32) == "0x" + word("address", projection["rootSeller"]).hex()
+            and hex_value(log["topics"][3], 32) == "0x" + word("address", sin).hex(),
+            "SIN sale fee seller or token mismatch")
+    split = decode_struct(log["data"], SIN_SALE_FEE_FIELDS)
+    total = split["companyFee"] + split["ecosystemFee"]
+    require(total < 2**256 and split["companyFee"] == total // 2, "Invalid ordinary SIN fee split")
+    return {"token": sin, "payer": projection["rootSeller"], "amount": total,
+            **split, "logIndex": rpc_quantity(log["logIndex"])}
+
+
 def award_provenance(rpc, hashes, core_address: str, projection: dict, config: dict,
                      receipt: dict, pin: dict, amounts: dict, escrow_amount: int,
                      code_hashes: dict) -> dict | None:
@@ -500,14 +531,22 @@ def build_metadata(rpc, hashes, core_address: str, atom_id: str, finalization_tx
     require(local_decision_hash == projection["decisionHash"] == hex_value(core_decision_hash, 32),
             "Reconstructed decision does not match the Core commitment")
 
+    sin_fee = sin_sale_fee_evidence(rpc, hashes, projection, config, receipt, pin, amounts, escrow)
     fee_claims = []
     for kind, amount_field in enumerate(("companyFee", "ecosystemFee", "heldDisputeFee")):
         claim = get_struct(rpc, hashes, config["escrowVault"], "feeClaimOf(bytes32,uint8)",
                            [("bytes32", atom_id), ("uint8", kind)], pin, CLAIM_FIELDS)
-        require(claim["amount"] == amounts[amount_field], "Fee claim amount does not match finalization")
+        separate_fee = sin_fee is not None and kind < 2
+        expected_amount = sin_fee[amount_field] if separate_fee else amounts[amount_field]
+        expected_token = sin_fee["token"] if separate_fee else escrow["token"]
+        require(claim["amount"] == expected_amount, "Fee claim amount does not match finalization")
         if claim["amount"]:
-            require(claim["configId"] == projection["configId"] and claim["token"] == escrow["token"]
+            require(claim["configId"] == projection["configId"] and claim["token"] == expected_token
                     and claim["recipient"] not in (ZERO_ADDRESS, config["escrowVault"]), "Fee claim identity mismatch")
+            if separate_fee:
+                getter = ("companyTreasury()", "ecosystemTreasury()")[kind]
+                require(claim["recipient"] == get_address(rpc, hashes, config["feePolicy"], getter, pin),
+                        "SIN fee claim recipient mismatch")
         else:
             require(claim["configId"] == ZERO_HASH and claim["token"] == ZERO_ADDRESS
                     and claim["recipient"] == ZERO_ADDRESS and not claim["claimed"], "Malformed absent fee claim")
@@ -533,14 +572,17 @@ def build_metadata(rpc, hashes, core_address: str, atom_id: str, finalization_tx
                 "settlement": {"unit": "token-smallest-unit", "token": escrow["token"],
                     "amounts": {field: amounts[field] for field in amount_fields},
                     "assetDisposition": disposition, "assetLock": lock, "feeClaimsAtPinnedBlock": fee_claims}}
-    return {"schema": "ATP.ProvenanceMetadata", "schemaVersion": SCHEMA_VERSION,
+    if sin_fee is not None:
+        verified["settlement"]["sellerPaidSin"] = sin_fee
+    return {"schema": "ATP.ProvenanceMetadata", "schemaVersion": SELLER_PAID_SIN_SCHEMA_VERSION if sin_fee is not None else SCHEMA_VERSION,
             "coreVerified": json_integers_as_strings(verified),
             "publisherAssertions": normalized_assertions(assertions, publisher, atom_key),
             "verificationBoundary": {
                 "coreVerified": "Readback and event consistency against the explicitly trusted Core and supplied RPC; not independent chain consensus or audit certification.",
                 "publisherAssertions": "Unauthenticated until exact-root registry publication; RWA ownership, legal status, issuer statements, and lineage are not verified by Core.",
                 "availability": "No referenced URI is fetched; a digest does not guarantee content availability.",
-                "feeClaims": "Finalization amounts include fee liabilities; feeClaimsAtPinnedBlock distinguishes unpaid claims from actual fee transfers.",
+                "feeClaims": ("Settlement amounts describe the escrow token; sellerPaidSin records the separate SIN obligation. Each fee claim identifies its own token and payment status." if sin_fee is not None else
+                              "Finalization amounts include fee liabilities; feeClaimsAtPinnedBlock distinguishes unpaid claims from actual fee transfers."),
                 "arbitrationAward": "Route 9 is bound to the configured ACM, consumed case, authority committee, proof hash and same-transaction event. finalizedBy is the relayer. No raw signatures, physical facts, legal merits, or publisher assertions are independently verified.",
             }}
 
@@ -557,7 +599,7 @@ def write_metadata(document: dict, output: Path, hashes) -> tuple[Path, dict]:
     payload = canonical_bytes(document)
     digest = hashes.keccak(payload)
     sidecar = {"algorithm": "keccak256", "contentDigest": digest, "byteLength": len(payload),
-               "schemaVersion": SCHEMA_VERSION, "atomKey": document["coreVerified"]["atomKey"],
+               "schemaVersion": document["schemaVersion"], "atomKey": document["coreVerified"]["atomKey"],
                "serialization": "UTF-8, lexically sorted keys, compact separators, no ASCII escaping, one final LF; hash exact bytes"}
     sidecar_path = output.with_name(output.name + ".keccak256.json")
     require(not output.exists() and not sidecar_path.exists(), "Output already exists; choose a new revision filename")

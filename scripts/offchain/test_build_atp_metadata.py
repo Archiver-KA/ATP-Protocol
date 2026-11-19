@@ -99,6 +99,35 @@ class Fixture:
     def build(self, **kwargs):
         return m.build_metadata(self, self.hashes, self.core, self.atom, self.tx, 100, **kwargs)
 
+    def enable_sin_sale_fee(self, total=151, gross=10000):
+        policy, sin = address(11), address(42)
+        settle_log = self.receipt["logs"][0]
+        amounts = m.decode_struct(settle_log["data"], m.FINAL_FIELDS)
+        amounts.update(sellerOut=gross, companyFee=0, ecosystemFee=0)
+        args = [("bytes32", self.atom)]
+        escrow = m.decode_struct(self.reads[self.key(self.vault, "escrowOf(bytes32)", args)], m.ESCROW_FIELDS)
+        escrow["amount"] = gross
+        self.put(self.vault, "escrowOf(bytes32)", args, m.ESCROW_FIELDS, escrow)
+        settle_log["data"] = encode(m.FINAL_FIELDS, amounts)
+        settle_log["logIndex"] = "0x3"
+        self.put(self.engine, "feePolicy()", [], (("address", "address"),), {"address": policy})
+        self.put(policy, "sinToken()", [], (("address", "address"),), {"address": sin})
+        split = {"companyFee": total // 2, "ecosystemFee": total - total // 2}
+        for kind, (getter, recipient, amount) in enumerate((
+            ("companyTreasury()", self.company, split["companyFee"]),
+            ("ecosystemTreasury()", self.ecosystem, split["ecosystemFee"]),
+        )):
+            self.put(policy, getter, [], (("address", "address"),), {"address": recipient})
+            claim = dict(configId=self.config, token=sin, recipient=recipient, amount=amount,
+                         claimed=kind == 0) if amount else {}
+            self.put(self.vault, "feeClaimOf(bytes32,uint8)", [("bytes32", self.atom), ("uint8", kind)],
+                     m.CLAIM_FIELDS, claim)
+        self.receipt["logs"].append(self.log(self.engine, [
+            self.hashes.keccak(m.SIN_SALE_FEE_EVENT.encode()), self.atom,
+            "0x" + m.word("address", self.seller).hex(), "0x" + m.word("address", sin).hex()],
+            encode(m.SIN_SALE_FEE_FIELDS, split), 1))
+        return sin
+
     def enable_award(self, amount=10001, seller_share=6000):
         self.manager, self.authority = address(13), address(14)
         self.members = [address(101), address(102), address(103)]
@@ -185,6 +214,37 @@ class MetadataBuilderTest(unittest.TestCase):
         self.assertEqual(document["publisherAssertions"]["claims"]["quantity"], "unverified")
         self.assertNotIn("rwaBinding", verified)
         self.assertEqual(document["publisherAssertions"]["authentication"], "UNPUBLISHED_REQUIRES_ROOT_PUBLICATION")
+
+    def test_seller_paid_sin_has_its_own_token_amount_and_claims(self):
+        f = self.fixture
+        sin = f.enable_sin_sale_fee()
+        doc = f.build()
+        settlement = doc["coreVerified"]["settlement"]
+        self.assertEqual(doc["schemaVersion"], 3)
+        self.assertEqual(settlement["sellerPaidSin"], dict(token=sin, payer=f.seller, amount="151",
+            companyFee="75", ecosystemFee="76", logIndex="1"))
+        self.assertEqual(settlement["token"], f.token)
+        self.assertEqual(settlement["amounts"]["sellerOut"], "10000")
+        self.assertEqual(settlement["amounts"]["companyFee"], "0")
+        self.assertEqual([c["status"] for c in settlement["feeClaimsAtPinnedBlock"]],
+                         ["PAID", "CLAIMABLE", "ABSENT"])
+        with tempfile.TemporaryDirectory() as directory:
+            _, sidecar = m.write_metadata(doc, Path(directory) / "sale.json", self.hashes)
+            self.assertEqual(sidecar["schemaVersion"], 3)
+
+    def test_sin_sale_evidence_cannot_substitute_a_foreign_fee_token(self):
+        f = self.fixture
+        f.enable_sin_sale_fee()
+        f.receipt["logs"][-1]["topics"][3] = "0x" + m.word("address", f.token).hex()
+        with self.assertRaisesRegex(m.MetadataBuildError, "seller or token mismatch"):
+            f.build()
+
+    def test_zero_sin_fee_is_proven_by_the_paid_event_with_no_claims(self):
+        f = self.fixture
+        f.enable_sin_sale_fee(total=0, gross=66)
+        doc = f.build()["coreVerified"]["settlement"]
+        self.assertEqual(doc["sellerPaidSin"]["amount"], "0")
+        self.assertTrue(all(c["status"] == "ABSENT" for c in doc["feeClaimsAtPinnedBlock"]))
 
     def test_foreign_emitter_cannot_supply_finality(self):
         self.fixture.receipt["logs"][0]["address"] = address(999)
