@@ -122,11 +122,14 @@ const types =
 const provenance =
   JSON.stringify(
     {
-      protocolVersion: '2.4.0',
+      protocolVersion: '2.5.0',
       sourceRepository: 'Archiver-KA/ATP-Protocol',
-      sourceCommit: '8782011bb02bcf48db3fef4557dd4cca71e6103c',
+      sourceCommit: '136418237513ae959b6f75a43997c49188d69323',
+      sourceCommitNote:
+        'Candidate Solidity and on-chain test commit, including the pinned metadata builder.',
       documentationRepository: 'Archiver-KA/ATP-Protocol-Docs',
       documentationCommit: '96103c0da36fd27225a9aaa57913718ec4d676d9',
+      documentationCommitNote: 'Historical documentation pin for the signed schemas and enums.',
       pinnedSourceFileCount: Object.keys(expectedSources).length,
       sourceManifestSHA256: hash(readFileSync(resolve(root, 'reference/source-sha256.json'))),
       documentationManifestSHA256: hash(
@@ -136,7 +139,7 @@ const provenance =
         readFileSync(resolve(root, 'reference/normative-type-strings.json')),
       ),
       normativeEnumsSHA256: hash(readFileSync(resolve(root, 'reference/normative-enums.json'))),
-      releaseVerdict: 'LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED',
+      releaseVerdict: 'IMPLEMENTATION_CANDIDATE / PRODUCTION_PROMOTION_BLOCKED',
       compiler: '0.8.24',
       compilerFullVersion: '0.8.24+commit.e11b9ed9',
       optimizerRuns: 500,

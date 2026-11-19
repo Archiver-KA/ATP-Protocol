@@ -1,13 +1,9 @@
 # ATP TypeScript SDK
 
-Typed consumer SDK for ATP Protocol **2.4.0**, with explicit preparation,
-simulation, wallet submission and readback.
-Source: Archiver-KA/ATP-Protocol@8782011.
-Normative docs: Archiver-KA/ATP-Protocol-Docs@96103c0.
-
-The authoritative protocol verdict remains
-**LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED**.
-This package does not change release gates, wallet authority or production approval.
+Typed consumer SDK for ATP Protocol **2.4.0** and the **2.5.0** candidate, with explicit
+preparation, simulation, wallet submission and readback.
+The package records the candidate Solidity commit and the signed schema reference in `provenance.json`.
+The release status is **IMPLEMENTATION_CANDIDATE / PRODUCTION_PROMOTION_BLOCKED**.
 
 ## Development and verification
 
@@ -25,7 +21,7 @@ From the implementation repository:
     npm run test:integration
     npm run check:package
 
-The integration command compiles the test-only ERC-1271 wallet and starts an
+The integration command compiles the test-only wallet and tokens and starts an
 isolated Anvil on a free local port, then shuts it down. Set ATP_SOLC or
 ATP_ANVIL_BIN only when those executables are not discoverable. It refuses
 remote RPC URLs. All production modules are real repository artifacts.
@@ -47,6 +43,11 @@ deployment block and every required module's address plus Keccak-256 of its
 **complete actual deployed runtime bytes**. Core and registry are required.
 Historical Atoms retain their original chain/Core/config binding; config
 activation is prospective.
+
+`read.verify()` reports the Core's verified `protocolVersion`. A deployment can declare
+its expected version, which the SDK checks against the Core. For 2.5 config IDs, call
+`configId(chainId, core, modules, PROTOCOL_VERSION)`. The three-argument call keeps the
+2.4 config domain. EIP-712 typed data for both versions uses `SIGNING_VERSION`, set to `2.4.0`.
 
 The provenance file records source/compiler/ABI and template bytecode digests.
 Template runtimes contain unresolved immutable slots and **cannot** serve as
@@ -108,6 +109,37 @@ authorized tooling.
 read.view(module, method, args) performs a verified typed view. read.atom returns
 only available Core facts; private deadlines/policy history are explicitly
 unavailable. It never derives ATP state from Orders, metadata or the UI clock.
+
+## Optional SIN fee on stablecoin sales
+
+In 2.5, the root Seller can elect to pay an ordinary stablecoin sale fee in SIN. The fee
+uses a 150 basis point stablecoin basis, rounded down. The rate converts that basis to
+SIN base units, rounded up. Manual confirmation and ordinary active timeout use SIN when
+the election and rate are live, the amount is within the cap, and the Seller has sufficient
+SIN and allowance. The Seller then receives the full stablecoin principal. Otherwise the
+ordinary fee is deducted from that principal at 250 basis points. Pending expiry refunds
+the principal in full. Disputed settlements use their dispute fee rules.
+
+    const fee = await atp.read.sinFee(locator);
+    if (fee.status === 'available' && fee.canElect && fee.quote) {
+      const cap = fee.quote.amount;
+      const approval = await atp.prepare.sinFeeApproval(locator, rootSeller, cap);
+      const election = await atp.prepare.sinFeeElection(locator, rootSeller, cap, expiresAt);
+      // Simulate and submit each call separately with the root Seller's wallet.
+    }
+
+`read.sinFee` returns `unsupported` for a verified 2.4 Atom. For 2.5 it returns the current
+rate, election, indicative quote, and company and ecosystem claim records at the same
+canonical block. If the fee policy omits the optional rate getter or returns malformed
+data, the rate and quote are unavailable. `quoteSinSaleFee` computes the conversion from
+raw bigint base units.
+The quote reflects the observed rate. Election, funding and allowance are checked on-chain
+at finalization. The `SIN` runtime binding is required to prepare an approval. The spender is
+the Atom's snapshotted SettlementEngine, including after another config activates.
+
+Use cap and expiry `0n, 0n` to clear an open election. Use amount `0n` to revoke the engine's
+token allowance. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
+amount and recipient. Anyone can submit the claim to pay the snapshotted recipient.
 
 ## Admission rules added at ba2491a (BH-01, BH-02, BH-03)
 

@@ -11,7 +11,7 @@ import {
   encodeAwardProof,
   decodeAwardProof,
 } from '../src/hashing.js';
-import { quoteSettlement } from '../src/fees.js';
+import { quoteSettlement, quoteSinSaleFee } from '../src/fees.js';
 
 const A = '0x0000000000000000000000000000000000000001' as const;
 const B = '0x0000000000000000000000000000000000000002' as const;
@@ -30,6 +30,18 @@ const fee = {
   selfSettlementFeeBps: 500,
   disputeFeeTreasury: A,
 };
+
+it('floors the stable fee basis, rounds the SIN conversion up, and bounds its uint256 result', () => {
+  expect(quoteSinSaleFee(10001n, 7n, 4n)).toEqual({
+    stableBasis: 150n,
+    amount: 263n,
+    companyFee: 131n,
+    ecosystemFee: 132n,
+  });
+  expect(quoteSinSaleFee(66n, 7n, 4n).amount).toBe(0n);
+  expect(() => quoteSinSaleFee(10001n, 1n, 0n)).toThrow(/positive/);
+  expect(() => quoteSinSaleFee((1n << 256n) - 1n, 67n, 1n)).toThrow(/overflow/);
+});
 
 describe('C1 canonical values', () => {
   it('hashes exact abi-encoded TimePolicy, allowing zero execution', () => {

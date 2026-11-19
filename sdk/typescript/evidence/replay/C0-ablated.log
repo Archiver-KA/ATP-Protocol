@@ -1,14 +1,14 @@
 
- RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+ RUN  v4.1.9 /tmp/atp-tdd-replay-w1Q5d2
 
- ❯ test/c0-abi.test.ts (3 tests | 2 failed) 13ms
-     × exposes concrete Core lifecycle absent from IAtomCore 8ms
-     × keeps registry, executor, metadata, receipt and custom errors 2ms
+ ❯ test/c0-abi.test.ts (3 tests | 2 failed) 36ms
+     × exposes concrete Core lifecycle absent from IAtomCore 16ms
+     × keeps registry, executor, metadata, receipt and custom errors 6ms
 
  Test Files  1 failed (1)
       Tests  2 failed | 1 passed (3)
-   Start at  06:58:59
-   Duration  420ms (transform 88ms, setup 0ms, import 114ms, tests 13ms, environment 0ms)
+   Start at  18:35:45
+   Duration  1.17s (transform 190ms, setup 0ms, import 279ms, tests 36ms, environment 0ms)
 
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯

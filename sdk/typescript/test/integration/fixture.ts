@@ -13,7 +13,7 @@ import {
 import { mnemonicToAccount } from 'viem/accounts';
 import { foundry } from 'viem/chains';
 import { abis, delegationFields } from '../../src/generated.js';
-import { configId, hashStruct } from '../../src/hashing.js';
+import { configId, hashStruct, PROTOCOL_VERSION } from '../../src/hashing.js';
 import {
   prepareCall,
   prepareCreation,
@@ -44,6 +44,7 @@ export const hash = (text: string) => keccak256(stringToHex(text));
 export const artifact = (name: string) =>
   JSON.parse(readFileSync(resolve('../..', 'out', name + '.sol', name + '.json'), 'utf8'));
 export const authorityAbi = JSON.parse(readFileSync('test/artifacts/TestAuthority.abi', 'utf8'));
+export const stablecoinAbi = JSON.parse(readFileSync('test/artifacts/MockERC20.abi', 'utf8'));
 export async function tx(
   address: any,
   abi: any,
@@ -75,6 +76,19 @@ export async function authority(owner = accounts[6]!.address) {
     args: [owner],
   });
   return (await pc.waitForTransactionReceipt({ hash })).contractAddress!;
+}
+export async function stablecoin(f: Fixture) {
+  const bytecode = ('0x' +
+    readFileSync('test/artifacts/MockERC20.bin', 'utf8').trim()) as `0x${string}`;
+  const hash = await wallets[0]!.deployContract({
+    abi: stablecoinAbi,
+    bytecode,
+    args: ['Test USD', 'TUSD'],
+  });
+  const token = (await pc.waitForTransactionReceipt({ hash })).contractAddress!;
+  await tx(token, stablecoinAbi, 'mint', [accounts[1]!.address, 1000000n]);
+  await tx(f.addr.SettlementFeePolicy, abis.SettlementFeePolicy, 'enableStablecoin', [token]);
+  return token;
 }
 export async function setup() {
   if ((await pc.getChainId()) !== 31337) throw new Error('Integration refuses non-Anvil chain');
@@ -160,7 +174,7 @@ export async function setup() {
     arbitrationCaseManager: addr.ArbitrationCaseManager,
     authorityProfileHash: profile,
   };
-  const id = configId(31337n, addr.AtomCore, cfg);
+  const id = configId(31337n, addr.AtomCore, cfg, PROTOCOL_VERSION);
   await tx(addr.ProtocolConfigRegistry, abis.ProtocolConfigRegistry, 'registerConfig', [cfg]);
   await tx(addr.ProtocolConfigRegistry, abis.ProtocolConfigRegistry, 'activateConfig', [id]);
   const modules: any = {};
@@ -171,7 +185,13 @@ export async function setup() {
   }
   const block = await pc.getBlock();
   return {
-    d: { chainId: 31337n, configId: id, modules, deploymentBlock: block.number! },
+    d: {
+      chainId: 31337n,
+      configId: id,
+      protocolVersion: PROTOCOL_VERSION,
+      modules,
+      deploymentBlock: block.number!,
+    },
     addr,
     cfg,
     profile,
@@ -194,6 +214,7 @@ export async function execute(
 }
 export async function input(f: Fixture, options: any = {}) {
   const now = (await pc.getBlock()).timestamp;
+  const settlementToken = options.intent?.settlementToken ?? f.addr.SIN;
   const time = {
     acceptanceWindow: 3600n,
     reacceptanceWindow: 3600n,
@@ -219,7 +240,7 @@ export async function input(f: Fixture, options: any = {}) {
     address: f.addr.SettlementFeePolicy,
     abi: abis.SettlementFeePolicy,
     functionName: 'snapshot',
-    args: [f.addr.SIN],
+    args: [settlementToken],
   });
   const intent = {
     profileId: hash('profile'),
@@ -229,7 +250,7 @@ export async function input(f: Fixture, options: any = {}) {
     refundBeneficiary: accounts[1]!.address,
     objectRef: hash('object'),
     quantity: 0n,
-    settlementToken: f.addr.SIN,
+    settlementToken,
     grossValue: 10001n,
     acceptanceMode: 1,
     completionMode: 1,

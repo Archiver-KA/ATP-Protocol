@@ -9,7 +9,8 @@ import type {
   PublicClient,
 } from 'viem';
 import { abis } from './generated.js';
-import { configId, hashStruct, PROTOCOL_VERSION } from './hashing.js';
+import { configId, hashStruct, LEGACY_PROTOCOL_VERSION, PROTOCOL_VERSION } from './hashing.js';
+import type { ProtocolVersion } from './hashing.js';
 import {
   address,
   equalAddress,
@@ -25,6 +26,7 @@ export type RuntimeBinding = { readonly address: Address; readonly runtimeHash: 
 export type Deployment = {
   readonly chainId: bigint;
   readonly configId: Hex;
+  readonly protocolVersion?: ProtocolVersion;
   readonly modules: Partial<Record<ModuleName, RuntimeBinding>> & {
     readonly AtomCore: RuntimeBinding;
     readonly ProtocolConfigRegistry: RuntimeBinding;
@@ -135,7 +137,12 @@ export async function readView<
   value: ContractFunctionReturnType<(typeof abis)[M], 'view' | 'pure', F>;
   observation: Observation;
 }> {
-  const { observation: at } = await verifyDeployment(client, deployment, options);
+  const { observation: at, protocolVersion } = await verifyDeployment(client, deployment, options);
+  if (
+    (module === 'SettlementEngine' && name === 'sinFeeElections') ||
+    (module === 'SettlementFeePolicy' && (name === 'sinRatePublisher' || name === 'sinRates'))
+  )
+    requireCondition(protocolVersion === PROTOCOL_VERSION, 'Optional SIN fees require ATP 2.5');
   const value = await callAt(
     client,
     binding(deployment, module).address,
@@ -190,9 +197,10 @@ export async function verifyDeployment(
     'getConfig'
   >;
   if (
-    version !== PROTOCOL_VERSION ||
+    (version !== PROTOCOL_VERSION && version !== LEGACY_PROTOCOL_VERSION) ||
+    (deployment.protocolVersion !== undefined && deployment.protocolVersion !== version) ||
     !equalAddress(backlink as Address, registry) ||
-    configId(deployment.chainId, core, cfg) !== deployment.configId
+    configId(deployment.chainId, core, cfg, version) !== deployment.configId
   )
     throw new AtpError('DEPLOYMENT_MISMATCH', 'Version, registry or config mismatch');
   const fields = {
@@ -209,7 +217,7 @@ export async function verifyDeployment(
       throw new AtpError('DEPLOYMENT_MISMATCH', 'Config module mismatch: ' + name);
   }
   await confirmObservation(client, observation);
-  return { config: cfg, observation };
+  return { config: cfg, protocolVersion: version, observation };
 }
 export async function readAtom(
   client: PublicClient,
@@ -224,7 +232,7 @@ export async function readAtom(
     !equalAddress(locator.atomCore, binding(deployment, 'AtomCore').address)
   )
     throw new AtpError('DEPLOYMENT_MISMATCH', 'Locator chain/Core mismatch');
-  const { observation } = await verifyDeployment(client, deployment, options);
+  const { observation, protocolVersion } = await verifyDeployment(client, deployment, options);
   const status = (await callAt(
     client,
     locator.atomCore,
@@ -256,6 +264,7 @@ export async function readAtom(
     state: status[0],
     outcome: status[1],
     configId: status[2],
+    protocolVersion,
     completionMode: status[3],
     receipt,
     observation,

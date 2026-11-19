@@ -1,15 +1,15 @@
 
- RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+ RUN  v4.1.9 /tmp/atp-tdd-replay-w1Q5d2
 
- ❯ test/c6-metadata.test.ts (4 tests | 3 failed) 97ms
-   × matches the actual Python canonical serializer for Unicode codepoint and numeric key ordering 60ms
-   × matches Python sort_keys UTF-8 and exact trailing LF, even for numeric keys 8ms
-   × validates bytes/parent/RWA bounds without treating assertions as ATP authority 23ms
+ ❯ test/c6-metadata.test.ts (4 tests | 3 failed) 166ms
+   × matches the actual Python canonical serializer for Unicode codepoint and numeric key ordering 154ms
+   × matches Python sort_keys UTF-8 and exact trailing LF, even for numeric keys 0ms
+   × validates bytes/parent/RWA bounds without treating assertions as ATP authority 7ms
 
  Test Files  1 failed (1)
       Tests  3 failed | 1 passed (4)
-   Start at  06:59:15
-   Duration  1.68s (transform 502ms, setup 0ms, import 1.19s, tests 97ms, environment 0ms)
+   Start at  18:36:49
+   Duration  2.10s (transform 748ms, setup 0ms, import 1.44s, tests 166ms, environment 0ms)
 
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯

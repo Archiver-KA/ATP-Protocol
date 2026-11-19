@@ -1,14 +1,14 @@
 
- RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+ RUN  v4.1.9 /tmp/atp-tdd-replay-w1Q5d2
 
- ❯ test/c5-disputes.test.ts (3 tests | 2 failed) 12ms
-   × cuts mixed routes at Tn even when phase is stale; award has no terminal timeout 5ms
+ ❯ test/c5-disputes.test.ts (3 tests | 2 failed) 60ms
+   × cuts mixed routes at Tn even when phase is stale; award has no terminal timeout 14ms
    × binds approval to ACM and full case genesis, while award has no consensus route 1ms
 
  Test Files  1 failed (1)
       Tests  2 failed | 1 passed (3)
-   Start at  06:59:12
-   Duration  903ms (transform 370ms, setup 0ms, import 683ms, tests 12ms, environment 0ms)
+   Start at  18:36:42
+   Duration  2.49s (transform 851ms, setup 0ms, import 1.92s, tests 60ms, environment 0ms)
 
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯

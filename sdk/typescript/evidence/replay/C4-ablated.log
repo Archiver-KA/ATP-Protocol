@@ -1,13 +1,13 @@
 
- RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+ RUN  v4.1.9 /tmp/atp-tdd-replay-w1Q5d2
 
- ❯ test/c4-delegation.test.ts (3 tests | 1 failed) 13ms
-   × accepts bounded one-shot and zero execution window 6ms
+ ❯ test/c4-delegation.test.ts (3 tests | 1 failed) 74ms
+   × accepts bounded one-shot and zero execution window 21ms
 
  Test Files  1 failed (1)
       Tests  1 failed | 2 passed (3)
-   Start at  06:59:09
-   Duration  840ms (transform 293ms, setup 0ms, import 567ms, tests 13ms, environment 0ms)
+   Start at  18:36:32
+   Duration  4.34s (transform 1.75s, setup 0ms, import 3.09s, tests 74ms, environment 0ms)
 
 
 ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯

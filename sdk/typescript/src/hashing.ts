@@ -11,7 +11,10 @@ import { schemas, typeStrings, delegationFields } from './generated.js';
 import type { AtomIntent, DelegationTerms, StructModels } from './model.js';
 import { address, hex, uint, equalAddress, requireCondition } from './validation.js';
 
-export const PROTOCOL_VERSION = '2.4.0' as const;
+export const LEGACY_PROTOCOL_VERSION = '2.4.0' as const;
+export const PROTOCOL_VERSION = '2.5.0' as const;
+export const SIGNING_VERSION = '2.4.0' as const;
+export type ProtocolVersion = typeof LEGACY_PROTOCOL_VERSION | typeof PROTOCOL_VERSION;
 export type DomainContext = { chainId: bigint; verifyingContract: Address };
 const enumMax: Record<string, number> = {
   releaseDisposition: 4,
@@ -57,7 +60,7 @@ export function typedData<N extends keyof StructModels>(
   address(domain.verifyingContract, true);
   values(schemas[name], input);
   return {
-    domain: { name: 'ATP', version: PROTOCOL_VERSION, ...domain },
+    domain: { name: 'ATP', version: SIGNING_VERSION, ...domain },
     primaryType: name,
     types: { [name]: schemas[name] },
     message: input,
@@ -100,7 +103,12 @@ export type ConfigModules = {
   arbitrationCaseManager: Address;
   authorityProfileHash: Hex;
 };
-export function configId(chainId: bigint, core: Address, config: ConfigModules): Hex {
+export function configId(
+  chainId: bigint,
+  core: Address,
+  config: ConfigModules,
+  version: ProtocolVersion = LEGACY_PROTOCOL_VERSION,
+): Hex {
   uint(chainId);
   address(core);
   const modules = [
@@ -113,6 +121,10 @@ export function configId(chainId: bigint, core: Address, config: ConfigModules):
   ];
   modules.forEach((x) => address(x, true));
   hex(config.authorityProfileHash, 32);
+  requireCondition(
+    version === LEGACY_PROTOCOL_VERSION || version === PROTOCOL_VERSION,
+    'Unsupported protocol version',
+  );
   return hashEncoded(
     [
       { type: 'bytes32' },
@@ -120,7 +132,13 @@ export function configId(chainId: bigint, core: Address, config: ConfigModules):
       ...Array.from({ length: 7 }, () => ({ type: 'address' })),
       { type: 'bytes32' },
     ],
-    [label('ATP_CONFIG_ID_V2_4'), chainId, core, ...modules, config.authorityProfileHash],
+    [
+      label(version === PROTOCOL_VERSION ? 'ATP_CONFIG_ID_V2_5' : 'ATP_CONFIG_ID_V2_4'),
+      chainId,
+      core,
+      ...modules,
+      config.authorityProfileHash,
+    ],
   );
 }
 export function assetId(chainId: bigint, registry: Address, seller: Address, objectRef: Hex): Hex {

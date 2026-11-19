@@ -18,12 +18,16 @@ if (!compiler)
 const child = spawnSync(
   compiler,
   [
+    '--base-path',
+    '../..',
     '--optimize',
     '--bin',
     '--abi',
     '--overwrite',
     '-o',
     'test/artifacts',
+    'openzeppelin-contracts/=lib/openzeppelin-contracts/contracts/',
+    '../../test/settlement/mocks/MockTokens.sol',
     'test/solidity/TestAuthority.sol',
   ],
   { stdio: 'inherit' },

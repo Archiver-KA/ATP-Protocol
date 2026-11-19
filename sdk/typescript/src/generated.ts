@@ -5087,6 +5087,44 @@ export const abis = {
     },
     {
       "type": "function",
+      "name": "collectSinSaleFee",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "seller",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "sinToken",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "total",
+          "type": "uint256",
+          "internalType": "uint256"
+        },
+        {
+          "name": "companyTreasury",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "ecosystemTreasury",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
       "name": "deposit",
       "inputs": [
         {
@@ -6467,6 +6505,34 @@ export const abis = {
     },
     {
       "type": "function",
+      "name": "publishSinRate",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "numerator",
+          "type": "uint64",
+          "internalType": "uint64"
+        },
+        {
+          "name": "denominator",
+          "type": "uint64",
+          "internalType": "uint64"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
       "name": "renounceRole",
       "inputs": [
         {
@@ -6500,6 +6566,72 @@ export const abis = {
       ],
       "outputs": [],
       "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "setSinRatePublisher",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "publisher",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
+      "name": "sinRatePublisher",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "publisher",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "sinRates",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "internalType": "address"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "numerator",
+          "type": "uint64",
+          "internalType": "uint64"
+        },
+        {
+          "name": "denominator",
+          "type": "uint64",
+          "internalType": "uint64"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "stateMutability": "view"
     },
     {
       "type": "function",
@@ -6704,6 +6836,56 @@ export const abis = {
     },
     {
       "type": "event",
+      "name": "SinRatePublished",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "numerator",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        },
+        {
+          "name": "denominator",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "SinRatePublisherSet",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "publisher",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
       "name": "StablecoinStatusUpdated",
       "inputs": [
         {
@@ -6767,6 +6949,11 @@ export const abis = {
     },
     {
       "type": "error",
+      "name": "InvalidSinRate",
+      "inputs": []
+    },
+    {
+      "type": "error",
       "name": "InvalidToken",
       "inputs": [
         {
@@ -6803,6 +6990,22 @@ export const abis = {
       "inputs": [
         {
           "name": "treasury",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "UnauthorizedRatePublisher",
+      "inputs": [
+        {
+          "name": "stablecoin",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "caller",
           "type": "address",
           "internalType": "address"
         }
@@ -7119,6 +7322,29 @@ export const abis = {
     },
     {
       "type": "function",
+      "name": "setSinFeeElection",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        },
+        {
+          "name": "maxSinFee",
+          "type": "uint256",
+          "internalType": "uint256"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
+    },
+    {
+      "type": "function",
       "name": "settle",
       "inputs": [
         {
@@ -7288,6 +7514,30 @@ export const abis = {
     },
     {
       "type": "function",
+      "name": "sinFeeElections",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "maxSinFee",
+          "type": "uint256",
+          "internalType": "uint256"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "internalType": "uint64"
+        }
+      ],
+      "stateMutability": "view"
+    },
+    {
+      "type": "function",
       "name": "supportsInterface",
       "inputs": [
         {
@@ -7304,6 +7554,24 @@ export const abis = {
         }
       ],
       "stateMutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "transferSinSaleFee",
+      "inputs": [
+        {
+          "name": "seller",
+          "type": "address",
+          "internalType": "address"
+        },
+        {
+          "name": "amount",
+          "type": "uint256",
+          "internalType": "uint256"
+        }
+      ],
+      "outputs": [],
+      "stateMutability": "nonpayable"
     },
     {
       "type": "event",
@@ -7442,6 +7710,87 @@ export const abis = {
       "anonymous": false
     },
     {
+      "type": "event",
+      "name": "SinFeeElectionSet",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "indexed": true,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "seller",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "maxSinFee",
+          "type": "uint256",
+          "indexed": false,
+          "internalType": "uint256"
+        },
+        {
+          "name": "validUntil",
+          "type": "uint64",
+          "indexed": false,
+          "internalType": "uint64"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "SinSaleFeeFallback",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "indexed": true,
+          "internalType": "bytes32"
+        }
+      ],
+      "anonymous": false
+    },
+    {
+      "type": "event",
+      "name": "SinSaleFeePaid",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "indexed": true,
+          "internalType": "bytes32"
+        },
+        {
+          "name": "seller",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "sinToken",
+          "type": "address",
+          "indexed": true,
+          "internalType": "address"
+        },
+        {
+          "name": "companyFee",
+          "type": "uint256",
+          "indexed": false,
+          "internalType": "uint256"
+        },
+        {
+          "name": "ecosystemFee",
+          "type": "uint256",
+          "indexed": false,
+          "internalType": "uint256"
+        }
+      ],
+      "anonymous": false
+    },
+    {
       "type": "error",
       "name": "AccessControlBadConfirmation",
       "inputs": []
@@ -7459,6 +7808,28 @@ export const abis = {
           "name": "neededRole",
           "type": "bytes32",
           "internalType": "bytes32"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "AddressEmptyCode",
+      "inputs": [
+        {
+          "name": "target",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "AddressInsufficientBalance",
+      "inputs": [
+        {
+          "name": "account",
+          "type": "address",
+          "internalType": "address"
         }
       ]
     },
@@ -7518,6 +7889,22 @@ export const abis = {
     },
     {
       "type": "error",
+      "name": "FailedInnerCall",
+      "inputs": []
+    },
+    {
+      "type": "error",
+      "name": "IneligibleSinFeeElection",
+      "inputs": [
+        {
+          "name": "atomId",
+          "type": "bytes32",
+          "internalType": "bytes32"
+        }
+      ]
+    },
+    {
+      "type": "error",
       "name": "InvalidDisputeFeeSnapshot",
       "inputs": [
         {
@@ -7531,6 +7918,11 @@ export const abis = {
           "internalType": "uint16"
         }
       ]
+    },
+    {
+      "type": "error",
+      "name": "InvalidElectionDeadline",
+      "inputs": []
     },
     {
       "type": "error",
@@ -7634,7 +8026,40 @@ export const abis = {
     },
     {
       "type": "error",
+      "name": "SafeERC20FailedOperation",
+      "inputs": [
+        {
+          "name": "token",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
       "name": "UnauthorizedAtomCore",
+      "inputs": [
+        {
+          "name": "caller",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "UnauthorizedSeller",
+      "inputs": [
+        {
+          "name": "caller",
+          "type": "address",
+          "internalType": "address"
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "UnauthorizedVault",
       "inputs": [
         {
           "name": "caller",

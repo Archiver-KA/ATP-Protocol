@@ -1,7 +1,7 @@
 {
   "name": "@sinera/atp-sdk",
   "version": "0.1.0",
-  "description": "Explicit, typed ATP Protocol 2.4 SDK",
+  "description": "Explicit, typed SDK for ATP Protocol 2.4 and 2.5",
   "type": "module",
   "sideEffects": false,
   "files": [

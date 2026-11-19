@@ -11,7 +11,13 @@ import type {
 } from 'viem';
 import { abis } from './generated.js';
 import type { AssetPolicy, AtomIntent, ResolutionPolicy, TimePolicy } from './model.js';
-import { atomId, hashStruct, typedData } from './hashing.js';
+import {
+  atomId,
+  hashStruct,
+  LEGACY_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+  typedData,
+} from './hashing.js';
 import { address, equalAddress, hex, requireCondition, uint } from './validation.js';
 import { assertAdmittedFeeSnapshot } from './fees.js';
 import { AtpError, asAtpError } from './errors.js';
@@ -52,6 +58,7 @@ export const publicActions = {
   AssetRegistry: ['createAsset', 'increaseInventory'],
   TimeExecutor: ['execute', 'executeBatch'],
   EscrowVault: ['claimFee'],
+  SettlementEngine: ['setSinFeeElection'],
   ATPReceipt: ['claim'],
   ATPMetadataRegistry: ['publish'],
 } as const;
@@ -113,6 +120,11 @@ export function prepareCall<M extends ActionModule, F extends ActionName<M>>(
 ): PreparedCall {
   const allowed = (publicActions as Record<string, readonly string[]>)[module];
   requireCondition(allowed?.includes(name), 'Not an allowed public action');
+  if (module === 'SettlementEngine')
+    requireCondition(
+      deployment.protocolVersion !== LEGACY_PROTOCOL_VERSION,
+      'SIN fee election requires ATP 2.5',
+    );
   return encodedCall(
     deployment,
     module,
@@ -132,11 +144,25 @@ export function approvalCall(
 ): PreparedCall {
   address(token, true);
   uint(amount);
-  requireCondition(
-    equalAddress(spender, binding(deployment, 'EscrowVault').address),
-    'ERC20 spender must be pinned Vault',
-  );
+  checkApprovalTarget(deployment, token, spender);
   return encodedCall(deployment, 'ERC20', abis.SIN, 'approve', [spender, amount], token, owner);
+}
+function checkApprovalTarget(deployment: Deployment, token: Address, spender: Address) {
+  const vault = deployment.modules.EscrowVault;
+  if (vault && equalAddress(spender, binding(deployment, 'EscrowVault').address)) return;
+  requireCondition(
+    deployment.protocolVersion !== LEGACY_PROTOCOL_VERSION,
+    'SIN fee approval requires ATP 2.5',
+  );
+  const engine = deployment.modules.SettlementEngine;
+  const sin = deployment.modules.SIN;
+  requireCondition(
+    engine &&
+      sin &&
+      equalAddress(spender, binding(deployment, 'SettlementEngine').address) &&
+      equalAddress(token, binding(deployment, 'SIN').address),
+    'ERC20 spender must be pinned Vault or pinned SettlementEngine for SIN',
+  );
 }
 function checkPrepared(deployment: Deployment, call: PreparedCall) {
   requireCondition(
@@ -152,14 +178,12 @@ function checkPrepared(deployment: Deployment, call: PreparedCall) {
     );
     address(call.args[0]);
     uint(call.args[1]);
-    requireCondition(
-      equalAddress(
-        call.args[0],
-        binding(deployment, call.functionName === 'approve' ? 'EscrowVault' : 'SessionExecutor')
-          .address,
-      ),
-      'Wrong token action target',
-    );
+    if (call.functionName === 'approve') checkApprovalTarget(deployment, call.to, call.args[0]);
+    else
+      requireCondition(
+        equalAddress(call.args[0], binding(deployment, 'SessionExecutor').address),
+        'Wrong token action target',
+      );
   } else {
     const allowed = (publicActions as Record<string, readonly string[]>)[call.module];
     requireCondition(allowed?.includes(call.functionName), 'Not an allowed public action');
@@ -173,6 +197,37 @@ function checkPrepared(deployment: Deployment, call: PreparedCall) {
     encodeFunctionData({ abi, functionName: call.functionName, args: call.args }) === call.data,
     'Calldata changed',
   );
+}
+async function verifyPreparedCall(
+  client: PublicClient,
+  deployment: Deployment,
+  call: PreparedCall,
+) {
+  checkPrepared(deployment, call);
+  const { config, protocolVersion, observation } = await verifyDeployment(client, deployment, {
+    blockTag: 'latest',
+  });
+  const isEngineApproval =
+    call.module === 'ERC20' &&
+    call.functionName === 'approve' &&
+    !equalAddress(call.args[0] as Address, config.escrowVault);
+  if (isEngineApproval || call.module === 'SettlementEngine')
+    requireCondition(protocolVersion === PROTOCOL_VERSION, 'Optional SIN fees require ATP 2.5');
+  if (isEngineApproval) {
+    const sinToken = (await callAt(
+      client,
+      binding(deployment, 'SettlementFeePolicy').address,
+      abis.SettlementFeePolicy,
+      'sinToken',
+      [],
+      observation,
+    )) as Address;
+    requireCondition(
+      equalAddress(call.to, sinToken),
+      'SIN token differs from snapshotted fee policy',
+    );
+  }
+  return observation;
 }
 export type DecodedEvent = {
   module: ModuleName;
@@ -240,8 +295,7 @@ export async function simulate(
 ): Promise<Simulation> {
   const pinned = freezeDeep(structuredClone(deployment));
   const draft = freezeDeep(structuredClone(call));
-  checkPrepared(pinned, draft);
-  const { observation } = await verifyDeployment(client, pinned, { blockTag: 'latest' });
+  const observation = await verifyPreparedCall(client, pinned, draft);
   try {
     const response = await rawRequest(client, 'eth_call', [
       { from: draft.account, to: draft.to, data: draft.data, value: '0x0' },
@@ -306,8 +360,7 @@ export async function waitAndReadback(
   submitted: Submitted,
   options: { confirmations?: number; timeout?: number; read?: ReadOptions } = {},
 ) {
-  checkPrepared(deployment, submitted.call);
-  await verifyDeployment(client, deployment, { blockTag: 'latest' });
+  await verifyPreparedCall(client, deployment, submitted.call);
   let receipt;
   try {
     receipt = await client.waitForTransactionReceipt({

@@ -5,6 +5,9 @@ declare const pc: PublicClient, d: Deployment, a: Address;
 const sdk = createAtpClient({ publicClient: pc, deployment: d });
 sdk.prepare.call('DelegationManager', 'revokeAll', [], a);
 sdk.prepare.call('AtomCore', 'cancelPending', ['0x00'], a);
+sdk.prepare.call('SettlementEngine', 'setSinFeeElection', ['0x00', 1n, 2n], a);
+// @ts-expect-error Policy publisher administration is outside the public action facade.
+sdk.prepare.call('SettlementFeePolicy', 'setSinRatePublisher', [a, a], a);
 // @ts-expect-error Internal/admin mutation is outside the public action facade.
 sdk.prepare.call('EscrowVault', 'settle', [], a);
 // @ts-expect-error Removed protocol path must not appear as an SDK action.

@@ -208,6 +208,7 @@ export async function prepareFeeClaim(
     atom.observation,
   )) as ContractFunctionReturnType<typeof abis.EscrowVault, 'view', 'feeClaimOf'>;
   requireCondition(claim.amount > 0n && !claim.claimed, 'Fee claim absent or already paid');
+  requireCondition(claim.configId === atom.configId, 'Fee claim is bound to a different config');
   await confirmObservation(client, atom.observation);
   return {
     call: prepareCall(deployment, 'EscrowVault', 'claimFee', [locator.atomId, kind], payer),

@@ -37,6 +37,7 @@ import { canonicalDecisionData } from './disputes.js';
 import type { DecisionPackage } from './disputes.js';
 import { prepareFeeClaim, prepareMetadataPublish, prepareReceiptClaim } from './metadata.js';
 import type { MetadataInput } from './metadata.js';
+import { prepareSinFeeApproval, prepareSinFeeElection, readSinSaleFee } from './sin-fees.js';
 
 export function createAtpClient(options: { publicClient: PublicClient; deployment: Deployment }) {
   const client = options.publicClient,
@@ -49,6 +50,8 @@ export function createAtpClient(options: { publicClient: PublicClient; deploymen
     read: Object.freeze({
       atom: (locator: AtomLocator, options?: ReadOptions) =>
         readAtom(client, deployment, locator, options),
+      sinFee: (locator: AtomLocator, options?: ReadOptions) =>
+        readSinSaleFee(client, deployment, locator, options),
       verify: (options?: ReadOptions) => verifyDeployment(client, deployment, options),
       authorityEndpoints: (options?: ReadOptions) =>
         verifyAuthorityEndpoints(client, deployment, options),
@@ -84,6 +87,14 @@ export function createAtpClient(options: { publicClient: PublicClient; deploymen
         prepareReceiptClaim(client, deployment, locator, payer),
       feeClaim: (locator: AtomLocator, kind: number, payer: Address) =>
         prepareFeeClaim(client, deployment, locator, kind, payer),
+      sinFeeElection: (
+        locator: AtomLocator,
+        seller: Address,
+        maxSinFee: bigint,
+        validUntil: bigint,
+      ) => prepareSinFeeElection(client, deployment, locator, seller, maxSinFee, validUntil),
+      sinFeeApproval: (locator: AtomLocator, seller: Address, amount: bigint) =>
+        prepareSinFeeApproval(client, deployment, locator, seller, amount),
       metadata: (
         locator: AtomLocator,
         publisher: Address,

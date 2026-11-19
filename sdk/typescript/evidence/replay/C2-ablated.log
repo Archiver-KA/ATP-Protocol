@@ -1,33 +1,49 @@
 
- RUN  v4.1.9 /tmp/atp-tdd-replay-PcDgvD
+ RUN  v4.1.9 /tmp/atp-tdd-replay-w1Q5d2
 
- ❯ test/c2-read.test.ts (6 tests | 5 failed) 34ms
-   × verifies historical config without replacing it with active config 6ms
-   × rejects wrong chain, reorg and bad runtime 5ms
-   × F01 every public typed view verifies runtime identity first 1ms
-   × F01 simulation uses the same canonical snapshot as deployment verification 7ms
-   × F01 receipt timeout keeps typed outcome unknown with the submitted hash 12ms
+ ❯ test/c2-read.test.ts (7 tests | 6 failed) 127ms
+   × verifies historical config without replacing it with active config 16ms
+   × gates optional SIN fee reads and simulated elections on verified protocol version 10ms
+   × rejects wrong chain, reorg and bad runtime 42ms
+   × F01 every public typed view verifies runtime identity first 6ms
+   × F01 simulation uses the same canonical snapshot as deployment verification 12ms
+   × F01 receipt timeout keeps typed outcome unknown with the submitted hash 36ms
 
  Test Files  1 failed (1)
-      Tests  5 failed | 1 passed (6)
-   Start at  06:59:04
-   Duration  1.09s (transform 540ms, setup 0ms, import 837ms, tests 34ms, environment 0ms)
+      Tests  6 failed | 1 passed (7)
+   Start at  18:36:09
+   Duration  3.78s (transform 1.20s, setup 0ms, import 2.62s, tests 127ms, environment 0ms)
 
 
-⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
 
  FAIL  test/c2-read.test.ts > verifies historical config without replacing it with active config
 Error: AtpFeatureDisabledForReplay
- ❯ verifyDeployment src/read.ts:150:11
-    148|   deployment: Deployment,
-    149|   options: ReadOptions = {},
-    150| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+ ❯ verifyDeployment src/read.ts:164:11
+    162|   deployment: Deployment,
+    163|   options: ReadOptions = {},
+    164| ) { throw new Error('AtpFeatureDisabledForReplay'); }
        |           ^
-    151| export async function readAtom(
-    152|   client: PublicClient,
- ❯ test/c2-read.test.ts:56:26
+    165| export async function readAtom(
+    166|   client: PublicClient,
+ ❯ test/c2-read.test.ts:85:26
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  test/c2-read.test.ts > gates optional SIN fee reads and simulated elections on verified protocol version
+Error: AtpFeatureDisabledForReplay
+ ❯ verifyDeployment src/read.ts:164:11
+    162|   deployment: Deployment,
+    163|   options: ReadOptions = {},
+    164| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+       |           ^
+    165| export async function readAtom(
+    166|   client: PublicClient,
+ ❯ readAtom src/read.ts:178:50
+ ❯ readSinSaleFee src/sin-fees.ts:57:22
+ ❯ test/c2-read.test.ts:100:16
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
 
  FAIL  test/c2-read.test.ts > rejects wrong chain, reorg and bad runtime
 AssertionError: expected [Function] to throw error matching /chain/i but got 'AtpFeatureDisabledForReplay'
@@ -38,15 +54,15 @@ AssertionError: expected [Function] to throw error matching /chain/i but got 'At
 + Received:
 "AtpFeatureDisabledForReplay"
 
- ❯ test/c2-read.test.ts:63:70
-     61| });
-     62| it('rejects wrong chain, reorg and bad runtime', async () => {
-     63|   await expect(verifyDeployment(mock({ chain: 98 }).rpc, deployment)).…
+ ❯ test/c2-read.test.ts:119:70
+    117| });
+    118| it('rejects wrong chain, reorg and bad runtime', async () => {
+    119|   await expect(verifyDeployment(mock({ chain: 98 }).rpc, deployment)).…
        |                                                                      ^
-     64|   await expect(verifyDeployment(mock({ reorg: true }).rpc, deployment)…
-     65|     /block|reorg/i,
+    120|   await expect(verifyDeployment(mock({ reorg: true }).rpc, deployment)…
+    121|     /block|reorg/i,
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
 
  FAIL  test/c2-read.test.ts > F01 every public typed view verifies runtime identity first
 AssertionError: expected [Function] to throw error matching /runtime/i but got 'AtpFeatureDisabledForReplay'
@@ -57,29 +73,30 @@ AssertionError: expected [Function] to throw error matching /runtime/i but got '
 + Received:
 "AtpFeatureDisabledForReplay"
 
- ❯ test/c2-read.test.ts:98:4
-     96|       [],
-     97|     ),
-     98|   ).rejects.toThrow(/runtime/i);
+ ❯ test/c2-read.test.ts:154:4
+    152|       [],
+    153|     ),
+    154|   ).rejects.toThrow(/runtime/i);
        |    ^
-     99| });
-    100| it('F01 simulation uses the same canonical snapshot as deployment veri…
+    155| });
+    156| it('F01 simulation uses the same canonical snapshot as deployment veri…
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
 
  FAIL  test/c2-read.test.ts > F01 simulation uses the same canonical snapshot as deployment verification
 Error: AtpFeatureDisabledForReplay
- ❯ verifyDeployment src/read.ts:150:11
-    148|   deployment: Deployment,
-    149|   options: ReadOptions = {},
-    150| ) { throw new Error('AtpFeatureDisabledForReplay'); }
+ ❯ verifyDeployment src/read.ts:164:11
+    162|   deployment: Deployment,
+    163|   options: ReadOptions = {},
+    164| ) { throw new Error('AtpFeatureDisabledForReplay'); }
        |           ^
-    151| export async function readAtom(
-    152|   client: PublicClient,
- ❯ simulate src/transactions.ts:241:33
- ❯ test/c2-read.test.ts:106:24
+    165| export async function readAtom(
+    166|   client: PublicClient,
+ ❯ verifyPreparedCall src/transactions.ts:207:58
+ ❯ simulate src/transactions.ts:298:29
+ ❯ test/c2-read.test.ts:162:24
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
 
  FAIL  test/c2-read.test.ts > F01 receipt timeout keeps typed outcome unknown with the submitted hash
 AssertionError: expected Error: AtpFeatureDisabledForReplay to match object { code: 'OUTCOME_UNKNOWN', …(1) }
@@ -96,13 +113,13 @@ AssertionError: expected Error: AtpFeatureDisabledForReplay to match object { co
 +   "message": "AtpFeatureDisabledForReplay",
   }
 
- ❯ test/c2-read.test.ts:118:60
-    116|   const call = prepareCall(deployment, 'AtomCore', 'cancelPending', [z…
-    117|   const submitted: any = { status: 'submitted', hash: zeroHash, call };
-    118|   await expect(waitAndReadback(rpc, deployment, submitted)).rejects.to…
+ ❯ test/c2-read.test.ts:174:60
+    172|   const call = prepareCall(deployment, 'AtomCore', 'cancelPending', [z…
+    173|   const submitted: any = { status: 'submitted', hash: zeroHash, call };
+    174|   await expect(waitAndReadback(rpc, deployment, submitted)).rejects.to…
        |                                                            ^
-    119|     code: 'OUTCOME_UNKNOWN',
-    120|     details: { hash: zeroHash },
+    175|     code: 'OUTCOME_UNKNOWN',
+    176|     details: { hash: zeroHash },
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
 
