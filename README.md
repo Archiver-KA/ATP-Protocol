@@ -26,7 +26,7 @@ stablecoin fee. A custody or exact-delta failure reverts the settlement.
 Disputes charge only their existing escrow-token fee.
 Read the actual token and amount from fee claims and SIN settlement events.
 
-See the [ATP 2.5.0 candidate integration summary](https://github.com/Archiver-KA/ATP-Protocol-Docs/blob/main/docs/ATP_V25_STABLECOIN_SIN_FEE_CANDIDATE.md).
+See the [ATP 2.5.0 candidate integration summary](https://github.com/Archiver-KA/ATP-Protocol-Docs/blob/eba4587cf0a0f23adefff6bb39f245044db2ed4b/docs/ATP_V25_STABLECOIN_SIN_FEE_CANDIDATE.md).
 
 ## Build and test
 
