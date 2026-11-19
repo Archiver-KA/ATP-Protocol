@@ -294,9 +294,17 @@ contract SettlementEngine is
         returns (bool valid, uint256 total)
     {
         if (block.timestamp > election.validUntil) return (false, 0);
-        (uint64 numerator, uint64 denominator, uint64 validUntil) =
-            ISinSaleFeeRates(address(feePolicy)).sinRates(stablecoin);
-        if (numerator == 0 || denominator == 0 || block.timestamp > validUntil) return (false, 0);
+        // Custom policies may omit this optional getter. Decode full words first so a
+        // noncanonical uint64 return cannot revert the ordinary stablecoin release.
+        (bool success, bytes memory rate) =
+            address(feePolicy).staticcall(abi.encodeCall(ISinSaleFeeRates.sinRates, (stablecoin)));
+        if (!success || rate.length != 96) return (false, 0);
+        (uint256 numerator, uint256 denominator, uint256 validUntil) =
+            abi.decode(rate, (uint256, uint256, uint256));
+        if (
+            (numerator | denominator | validUntil) > type(uint64).max || numerator == 0
+                || denominator == 0 || block.timestamp > validUntil
+        ) return (false, 0);
         uint256 basis = Math.mulDiv(gross, ATPFeeRules.SIN_TOTAL_FEE_BPS, ATPTypes.BPS_DENOMINATOR);
         // An unrepresentable conversion takes the stablecoin path along with an over-cap price.
         if (

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import { ISinSaleFeeRates } from "../../src/interfaces/ISettlementFeePolicy.sol";
 import { IAtomCore } from "../../src/interfaces/IAtomCore.sol";
 import { IEscrowVault } from "../../src/interfaces/IEscrowVault.sol";
 import { Test } from "forge-std/Test.sol";
@@ -563,6 +564,40 @@ contract SettlementEngineTest is Test {
             );
             assertEq(vault.totalAccounted(address(sin)), 0);
             if (scenario == 5) sin.mint(SELLER, 1);
+        }
+    }
+
+    function test_UnavailableOrMalformedRateGetterFallsBackOnTimeout() public {
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        bytes memory query = abi.encodeCall(ISinSaleFeeRates.sinRates, (address(stablecoin)));
+        bytes[4] memory invalidRates = [
+            bytes(""),
+            hex"01",
+            abi.encode(uint256(type(uint64).max) + 1, uint256(1), deadline),
+            bytes("unsupported")
+        ];
+        sin.mint(SELLER, 1_500);
+        vm.prank(SELLER);
+        sin.approve(address(engine), 1_500);
+        for (uint256 i; i < invalidRates.length; ++i) {
+            bytes32 atomId = keccak256(abi.encode("missing-rate", i));
+            _prepare(atomId, stablecoin, 100_000, 100);
+            _allowElection(atomId);
+            vm.prank(SELLER);
+            engine.setSinFeeElection(atomId, 1_500, deadline);
+            if (i == 3) {
+                vm.mockCallRevert(address(policy), query, invalidRates[i]);
+            } else {
+                vm.mockCall(address(policy), query, invalidRates[i]);
+            }
+            ATPTypes.SettlementResult memory result =
+                _settleStable(atomId, IAtomCore.FinalizationRoute.ACTIVE_TIMEOUT);
+            assertEq(result.sellerOut, 97_500);
+            assertEq(
+                vault.feeClaimOf(atomId, IEscrowVault.FeeKind.COMPANY).token, address(stablecoin)
+            );
+            assertEq(sin.balanceOf(SELLER), 1_500);
+            assertEq(sin.allowance(SELLER, address(engine)), 1_500);
         }
     }
 
