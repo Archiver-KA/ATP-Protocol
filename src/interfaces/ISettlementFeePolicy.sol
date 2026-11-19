@@ -20,3 +20,11 @@ interface ISettlementFeePolicy {
     function snapshot(address token) external view returns (ATPTypes.FeeSnapshot memory);
     function snapshotHash(address token) external view returns (bytes32);
 }
+
+/// @notice Per-pair rates for optional seller-funded SIN fees on stablecoin sales.
+interface ISinSaleFeeRates {
+    function sinRates(address stablecoin)
+        external
+        view
+        returns (uint64 numerator, uint64 denominator, uint64 validUntil);
+}

@@ -2,12 +2,12 @@
 pragma solidity 0.8.24;
 
 library ATPConstants {
-    string internal constant PROTOCOL_VERSION = "2.4.0";
+    string internal constant PROTOCOL_VERSION = "2.5.0";
     string internal constant EIP712_NAME = "ATP";
     string internal constant EIP712_VERSION = "2.4.0";
 
     bytes32 internal constant ATOM_ID_V1 = keccak256("ATP_ATOM_ID_V1");
-    bytes32 internal constant CONFIG_ID_DOMAIN = keccak256("ATP_CONFIG_ID_V2_4");
+    bytes32 internal constant CONFIG_ID_DOMAIN = keccak256("ATP_CONFIG_ID_V2_5");
     uint64 internal constant FILING_WINDOW = 14 days;
 
     uint256 internal constant BUY_CREATE_AND_ESCROW = 1 << 0;

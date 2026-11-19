@@ -507,6 +507,174 @@ contract SettlementEngineTest is Test {
         assertEq(vault.totalAccounted(address(sin)), 0);
     }
 
+    function _allowElection(bytes32 atomId) private {
+        IAtomCore.ReceiptData memory atom;
+        atom.rootSeller = SELLER;
+        vm.mockCall(
+            address(this), abi.encodeCall(IAtomCore.receiptData, (atomId)), abi.encode(atom)
+        );
+    }
+
+    function _settleStable(bytes32 atomId, IAtomCore.FinalizationRoute route)
+        private
+        returns (ATPTypes.SettlementResult memory)
+    {
+        return engine.settle(
+            CONFIG,
+            atomId,
+            BUYER,
+            SELLER,
+            policy.snapshot(address(stablecoin)),
+            _decision(ATPTypes.TerminalOutcome.RELEASE, 10_000, 100, 0, 0, 0),
+            route
+        );
+    }
+
+    function _publish(uint64 numerator, uint64 denominator, uint64 expiresAt) private {
+        policy.setSinRatePublisher(address(stablecoin), address(this));
+        policy.publishSinRate(address(stablecoin), numerator, denominator, expiresAt);
+    }
+
+    function test_OptionalFeeFallbacksAlwaysReleaseOnTimeout() public {
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        sin.mint(SELLER, 1_500);
+        for (uint8 scenario = 0; scenario < 7; ++scenario) {
+            bytes32 atomId = keccak256(abi.encode("fallback", scenario));
+            _prepare(atomId, stablecoin, 100_000, 100);
+            _allowElection(atomId);
+            uint64 nowTime = uint64(vm.getBlockTimestamp());
+            _publish(1, 1, scenario == 1 ? nowTime + 1 : deadline);
+            if (scenario == 0) policy.setSinRatePublisher(address(stablecoin), address(0));
+            vm.startPrank(SELLER);
+            engine.setSinFeeElection(
+                atomId, scenario == 2 ? 1_499 : 1_500, scenario == 3 ? nowTime + 1 : deadline
+            );
+            sin.approve(address(engine), scenario == 4 ? 1_499 : 1_500);
+            if (scenario == 5) sin.transfer(address(0xCAFE), 1);
+            if (scenario == 6) engine.setSinFeeElection(atomId, 0, 0);
+            vm.stopPrank();
+            vm.warp(nowTime + 2);
+            ATPTypes.SettlementResult memory result =
+                _settleStable(atomId, IAtomCore.FinalizationRoute.ACTIVE_TIMEOUT);
+            assertEq(result.sellerOut, 97_500);
+            assertEq(result.companyFee + result.ecosystemFee, 2_500);
+            assertEq(
+                vault.feeClaimOf(atomId, IEscrowVault.FeeKind.COMPANY).token, address(stablecoin)
+            );
+            assertEq(vault.totalAccounted(address(sin)), 0);
+            if (scenario == 5) sin.mint(SELLER, 1);
+        }
+    }
+
+    function test_AssetFailureRollsBackSellerSinDebitAndClaims() public {
+        bytes32 atomId = keccak256("sin-asset-rollback");
+        vault.deposit(
+            atomId, CONFIG, address(engine), address(stablecoin), BUYER, PAYER, REFUND, 100_000
+        );
+        registry.reserve(OTHER_CONFIG, atomId, ASSET, address(engine), SELLER, 100);
+        _allowElection(atomId);
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        _publish(1, 1, deadline);
+        sin.mint(SELLER, 1_500);
+        vm.startPrank(SELLER);
+        engine.setSinFeeElection(atomId, 1_500, deadline);
+        sin.approve(address(engine), 1_500);
+        vm.stopPrank();
+        ATPTypes.FeeSnapshot memory fee = policy.snapshot(address(stablecoin));
+        vm.expectRevert(
+            abi.encodeWithSelector(AssetRegistry.ConfigMismatch.selector, OTHER_CONFIG, CONFIG)
+        );
+        engine.settle(
+            CONFIG,
+            atomId,
+            BUYER,
+            SELLER,
+            fee,
+            _decision(ATPTypes.TerminalOutcome.RELEASE, 10_000, 100, 0, 0, 0),
+            IAtomCore.FinalizationRoute.ACTIVE_TIMEOUT
+        );
+        assertEq(sin.balanceOf(SELLER), 1_500);
+        assertEq(sin.allowance(SELLER, address(engine)), 1_500);
+        assertEq(vault.totalAccounted(address(sin)), 0);
+        assertEq(vault.activeFeeClaimsForConfig(CONFIG), 0);
+        assertEq(vault.totalAccounted(address(stablecoin)), 100_000);
+        assertFalse(engine.settled(atomId));
+    }
+
+    function test_DisputeFeeRemainsStableForEveryRouteDespiteElection() public {
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        _publish(1, 1, deadline);
+        sin.mint(SELLER, 10_000);
+        vm.prank(SELLER);
+        sin.approve(address(engine), 10_000);
+        for (
+            uint8 route = uint8(IAtomCore.FinalizationRoute.DISPUTE_BUYER_SELLER);
+            route <= uint8(IAtomCore.FinalizationRoute.DISPUTE_ARBITRATION_AWARD);
+            ++route
+        ) {
+            bytes32 atomId = keccak256(abi.encode("dispute", route));
+            _prepare(atomId, stablecoin, 100_000, 100);
+            _allowElection(atomId);
+            vm.prank(SELLER);
+            engine.setSinFeeElection(atomId, 2_000, deadline);
+            ATPTypes.SettlementResult memory result =
+                _settleStable(atomId, IAtomCore.FinalizationRoute(route));
+            assertEq(
+                result.heldDisputeFee,
+                route == uint8(IAtomCore.FinalizationRoute.DISPUTE_BUYER_SELLER) ? 5_000 : 15_000
+            );
+            assertEq(
+                vault.feeClaimOf(atomId, IEscrowVault.FeeKind.DISPUTE).token, address(stablecoin)
+            );
+            assertEq(sin.balanceOf(SELLER), 10_000);
+            assertEq(sin.allowance(SELLER, address(engine)), 10_000);
+        }
+    }
+
+    function test_FeeRoundsToZeroWithValidElectionAndQuote() public {
+        bytes32 atomId = keccak256("micro-sale");
+        _prepare(atomId, stablecoin, 50, 100);
+        _allowElection(atomId);
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        _publish(7, 2, deadline);
+        vm.prank(SELLER);
+        engine.setSinFeeElection(atomId, 0, deadline);
+        ATPTypes.SettlementResult memory result =
+            _settleStable(atomId, IAtomCore.FinalizationRoute.BUYER_COMPLETION_DELEGATE);
+        assertEq(result.sellerOut, 50);
+        assertEq(vault.activeFeeClaimsForConfig(CONFIG), 0);
+    }
+
+    function test_ElectionAndPublisherAuthorization() public {
+        bytes32 atomId = keccak256("seller-only");
+        _prepare(atomId, stablecoin, 100_000, 100);
+        _allowElection(atomId);
+        uint64 deadline = uint64(block.timestamp + 1 days);
+        vm.prank(BUYER);
+        vm.expectRevert(abi.encodeWithSelector(SettlementEngine.UnauthorizedSeller.selector, BUYER));
+        engine.setSinFeeElection(atomId, type(uint256).max, deadline);
+
+        policy.setSinRatePublisher(address(stablecoin), SELLER);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                SettlementFeePolicy.UnauthorizedRatePublisher.selector,
+                address(stablecoin),
+                address(this)
+            )
+        );
+        policy.publishSinRate(address(stablecoin), 1, 1, deadline);
+        vm.startPrank(SELLER);
+        vm.expectRevert(SettlementFeePolicy.InvalidSinRate.selector);
+        policy.publishSinRate(address(stablecoin), 1, 0, deadline);
+        vm.expectRevert(SettlementFeePolicy.InvalidSinRate.selector);
+        policy.publishSinRate(address(stablecoin), 1, 1, uint64(block.timestamp));
+        vm.expectRevert(SettlementEngine.InvalidElectionDeadline.selector);
+        engine.setSinFeeElection(atomId, 1, 0);
+        vm.expectRevert(abi.encodeWithSelector(SettlementEngine.UnauthorizedVault.selector, SELLER));
+        engine.transferSinSaleFee(BUYER, 1);
+        vm.stopPrank();
+    }
+
     function _route(ATPTypes.TerminalOutcome outcome)
         private
         pure

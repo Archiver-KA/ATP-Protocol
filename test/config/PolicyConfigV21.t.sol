@@ -260,8 +260,8 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
             validatorCore = new ValidatorCoreV21Harness(address(intentRegistry), validator);
         }
 
-        function testVersionAndEip712DomainAreExactlyV24() external view {
-            assertEq(validator.protocolVersion(), "2.4.0");
+        function testProtocolV25RetainsEip712DomainV24() external view {
+            assertEq(validator.protocolVersion(), "2.5.0");
             bytes32 expected = keccak256(
                 abi.encode(
                     keccak256(
@@ -372,10 +372,10 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
             assertEq(validator.hashSettlementDecision(decision), expected);
         }
 
-        function testConfigIdUsesV24DomainManagerAndProfileHash() external view {
+        function testConfigIdUsesV25DomainManagerAndProfileHash() external view {
             bytes32 expected = keccak256(
                 abi.encode(
-                    keccak256("ATP_CONFIG_ID_V2_4"),
+                    keccak256("ATP_CONFIG_ID_V2_5"),
                     block.chainid,
                     address(core),
                     validConfig.escrowVault,
@@ -387,7 +387,7 @@ contract IntentConfigRegistryV21Mock is IProtocolConfigRegistry {
                     validConfig.authorityProfileHash
                 )
             );
-            assertEq(registry.CONFIG_ID_DOMAIN(), keccak256("ATP_CONFIG_ID_V2_4"));
+            assertEq(registry.CONFIG_ID_DOMAIN(), keccak256("ATP_CONFIG_ID_V2_5"));
             assertEq(registry.computeConfigId(validConfig), expected);
         }
 

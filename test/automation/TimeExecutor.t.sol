@@ -112,7 +112,7 @@ contract TimeExecutorTest is Test {
     }
 
     function testProtocolVersionAndCoreBinding() public view {
-        assertEq(executor.protocolVersion(), "2.4.0");
+        assertEq(executor.protocolVersion(), "2.5.0");
         assertEq(address(executor.atomCore()), address(core));
     }
 

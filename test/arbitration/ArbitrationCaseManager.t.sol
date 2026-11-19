@@ -158,7 +158,7 @@ contract ArbitrationCaseManagerTest is Test {
         assertEq(manager.caseAuthority(), address(caseOps));
         assertEq(manager.awardAuthority(), address(award));
         assertEq(manager.awardCommitteeHash(), award.committeeHash());
-        assertEq(manager.protocolVersion(), "2.4.0");
+        assertEq(manager.protocolVersion(), "2.5.0");
 
         bytes32 expectedProfileHash = keccak256(
             abi.encode(

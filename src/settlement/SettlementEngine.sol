@@ -2,6 +2,8 @@
 pragma solidity 0.8.24;
 
 import { AccessControl } from "openzeppelin-contracts/access/AccessControl.sol";
+import { SafeERC20 } from "openzeppelin-contracts/token/ERC20/utils/SafeERC20.sol";
+import { IERC20 } from "openzeppelin-contracts/token/ERC20/IERC20.sol";
 import { Math } from "openzeppelin-contracts/utils/math/Math.sol";
 import { ReentrancyGuard } from "openzeppelin-contracts/utils/ReentrancyGuard.sol";
 
@@ -9,15 +11,21 @@ import { IAssetRegistry } from "../interfaces/IAssetRegistry.sol";
 import { IAtomCore } from "../interfaces/IAtomCore.sol";
 import { IEscrowVault } from "../interfaces/IEscrowVault.sol";
 import { IProtocolModule } from "../interfaces/IProtocolModule.sol";
-import { ISettlementEngine } from "../interfaces/ISettlementEngine.sol";
-import { ISettlementFeePolicy } from "../interfaces/ISettlementFeePolicy.sol";
+import { ISettlementEngine, ISinSaleFeePayer } from "../interfaces/ISettlementEngine.sol";
+import { ISettlementFeePolicy, ISinSaleFeeRates } from "../interfaces/ISettlementFeePolicy.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
 import { ATPFeeRules } from "../libraries/ATPFeeRules.sol";
 import { ATPTypes } from "../types/ATPTypes.sol";
 
 /// @notice Executes an AtomCore-authorized terminal resource decision atomically.
 /// @dev This contract validates decision consistency but has no authority to originate a decision.
-contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, IProtocolModule {
+contract SettlementEngine is
+    AccessControl,
+    ReentrancyGuard,
+    ISettlementEngine,
+    IProtocolModule,
+    ISinSaleFeePayer
+{
     /// @dev Legacy identifier only; settlement authorization is the immutable exact AtomCore.
     bytes32 public constant ATOM_CORE_ROLE = keccak256("ATOM_CORE_ROLE");
 
@@ -27,6 +35,29 @@ contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, 
     ISettlementFeePolicy public immutable feePolicy;
 
     mapping(bytes32 atomId => bool settled) public settled;
+
+    struct SinFeeElection {
+        uint256 maxSinFee;
+        uint64 validUntil;
+    }
+
+    mapping(bytes32 atomId => SinFeeElection election) public sinFeeElections;
+
+    error IneligibleSinFeeElection(bytes32 atomId);
+    error UnauthorizedVault(address caller);
+    error UnauthorizedSeller(address caller);
+    error InvalidElectionDeadline();
+    event SinFeeElectionSet(
+        bytes32 indexed atomId, address indexed seller, uint256 maxSinFee, uint64 validUntil
+    );
+    event SinSaleFeePaid(
+        bytes32 indexed atomId,
+        address indexed seller,
+        address indexed sinToken,
+        uint256 companyFee,
+        uint256 ecosystemFee
+    );
+    event SinSaleFeeFallback(bytes32 indexed atomId);
 
     error ZeroAddress();
     error InvalidModule(address module);
@@ -90,6 +121,28 @@ contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, 
         return ATPConstants.PROTOCOL_VERSION;
     }
 
+    /// @notice Select SIN payment up to a cap for this Atom. Set both values to zero to revoke.
+    function setSinFeeElection(bytes32 atomId, uint256 maxSinFee, uint64 validUntil) external {
+        IEscrowVault.EscrowView memory escrow = escrowVault.escrowOf(atomId);
+        if (
+            escrow.settlementEngine != address(this) || escrow.settled
+                || escrow.token == feePolicy.sinToken()
+        ) {
+            revert IneligibleSinFeeElection(atomId);
+        }
+        IAtomCore.ReceiptData memory atom = IAtomCore(atomCore).receiptData(atomId);
+        if (msg.sender != atom.rootSeller) revert UnauthorizedSeller(msg.sender);
+        if (atom.disputeOpened || atom.finalized) revert IneligibleSinFeeElection(atomId);
+        if (
+            (validUntil == 0 && maxSinFee != 0)
+                || (validUntil != 0 && validUntil <= block.timestamp)
+        ) {
+            revert InvalidElectionDeadline();
+        }
+        sinFeeElections[atomId] = SinFeeElection(maxSinFee, validUntil);
+        emit SinFeeElectionSet(atomId, msg.sender, maxSinFee, validUntil);
+    }
+
     /// @notice Validates outcome semantics and the exact immutable asset split without mutation.
     function isValidDecision(bytes32 atomId, ATPTypes.SettlementDecision calldata decision)
         external
@@ -147,6 +200,12 @@ contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, 
             uint256 sellerFee = Math.mulDiv(sellerGross, heldFeeBps, ATPTypes.BPS_DENOMINATOR);
             result.sellerOut = sellerGross - sellerFee;
             result.buyerOut -= result.heldDisputeFee - sellerFee;
+        } else if (
+            decision.outcome == ATPTypes.TerminalOutcome.RELEASE
+                && fee.feeClass == ATPTypes.FeeClass.SUPPORTED_STABLECOIN
+                && _payOptionalSinFee(atomId, rootSeller, escrow.token, sellerGross, fee)
+        ) {
+            result.sellerOut = sellerGross;
         } else {
             uint256 totalFee = Math.mulDiv(sellerGross, fee.totalFeeBps, ATPTypes.BPS_DENOMINATOR);
             result.companyFee = totalFee / 2;
@@ -191,6 +250,69 @@ contract SettlementEngine is AccessControl, ReentrancyGuard, ISettlementEngine, 
             result.heldDisputeFee,
             decision.resolutionId
         );
+    }
+
+    function _payOptionalSinFee(
+        bytes32 atomId,
+        address seller,
+        address stablecoin,
+        uint256 gross,
+        ATPTypes.FeeSnapshot calldata fee
+    ) private returns (bool) {
+        SinFeeElection memory election = sinFeeElections[atomId];
+        if (election.validUntil == 0) return false;
+
+        (bool valid, uint256 total) = _quoteSinFee(stablecoin, gross, election);
+        if (valid) {
+            IERC20 sin = IERC20(feePolicy.sinToken());
+            if (
+                total == 0
+                    || (sin.balanceOf(seller) >= total
+                        && sin.allowance(seller, address(this)) >= total)
+            ) {
+                if (total != 0) {
+                    escrowVault.collectSinSaleFee(
+                        atomId,
+                        seller,
+                        address(sin),
+                        total,
+                        fee.companyTreasury,
+                        fee.ecosystemTreasury
+                    );
+                }
+                emit SinSaleFeePaid(atomId, seller, address(sin), total / 2, total - total / 2);
+                return true;
+            }
+        }
+        emit SinSaleFeeFallback(atomId);
+        return false;
+    }
+
+    function _quoteSinFee(address stablecoin, uint256 gross, SinFeeElection memory election)
+        private
+        view
+        returns (bool valid, uint256 total)
+    {
+        if (block.timestamp > election.validUntil) return (false, 0);
+        (uint64 numerator, uint64 denominator, uint64 validUntil) =
+            ISinSaleFeeRates(address(feePolicy)).sinRates(stablecoin);
+        if (numerator == 0 || denominator == 0 || block.timestamp > validUntil) return (false, 0);
+        uint256 basis = Math.mulDiv(gross, ATPFeeRules.SIN_TOTAL_FEE_BPS, ATPTypes.BPS_DENOMINATOR);
+        // An unrepresentable conversion takes the stablecoin path along with an over-cap price.
+        if (
+            numerator > denominator
+                && basis > Math.mulDiv(type(uint256).max, denominator, numerator)
+        ) {
+            return (false, 0);
+        }
+        total = Math.mulDiv(basis, numerator, denominator, Math.Rounding.Ceil);
+        return (total <= election.maxSinFee, total);
+    }
+
+    /// @inheritdoc ISinSaleFeePayer
+    function transferSinSaleFee(address seller, uint256 amount) external {
+        if (msg.sender != address(escrowVault)) revert UnauthorizedVault(msg.sender);
+        SafeERC20.safeTransferFrom(IERC20(feePolicy.sinToken()), seller, msg.sender, amount);
     }
 
     function _validateOutcome(ATPTypes.TerminalOutcome outcome, uint16 sellerShareBps)

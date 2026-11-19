@@ -21,3 +21,8 @@ interface ISettlementEngine {
         IAtomCore.FinalizationRoute route
     ) external returns (ATPTypes.SettlementResult memory result);
 }
+
+/// @dev Vault callback to use the SIN allowance granted to the exact settlement engine.
+interface ISinSaleFeePayer {
+    function transferSinSaleFee(address seller, uint256 amount) external;
+}

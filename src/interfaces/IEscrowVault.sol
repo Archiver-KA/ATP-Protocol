@@ -53,6 +53,16 @@ interface IEscrowVault {
         uint256 heldDisputeFee
     ) external;
 
+    /// @dev Collects the seller-funded fee for a normal stablecoin release into SIN claims.
+    function collectSinSaleFee(
+        bytes32 atomId,
+        address seller,
+        address sinToken,
+        uint256 total,
+        address companyTreasury,
+        address ecosystemTreasury
+    ) external;
+
     function escrowOf(bytes32 atomId) external view returns (EscrowView memory);
     /// @notice Anyone may pay one complete fee leg to its immutable snapshotted recipient.
     function claimFee(bytes32 atomId, FeeKind kind) external;
