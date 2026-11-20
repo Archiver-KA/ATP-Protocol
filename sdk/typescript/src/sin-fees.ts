@@ -185,22 +185,65 @@ export async function prepareSinFeeElection(
   );
 }
 
-/** Prepares an exact, separate approval of the Atom's snapshotted engine, or revokes it with zero. */
+/**
+ * How a SIN fee approval changes the Seller's allowance for the Atom's SettlementEngine.
+ *
+ * That allowance is one ERC20 allowance shared by every Atom the Seller has on that engine, and
+ * it is separate from each Atom's elected cap. `increaseBy` adds to the allowance observed when
+ * the call is prepared, so authorizing a further Atom never lowers or replaces what earlier
+ * elections rely on. Only `revoke` lowers it, to zero.
+ */
+export type SinAllowanceChange =
+  | { readonly increaseBy: bigint; readonly revoke?: never }
+  | { readonly revoke: true; readonly increaseBy?: never };
+
+const MAX_UINT256 = (1n << 256n) - 1n;
+
+/**
+ * Prepares the Seller's SIN approval of the Atom's snapshotted engine. The new total is the
+ * observed allowance plus `increaseBy` (saturating at the maximum), or zero for `revoke`.
+ * Prepare and submit one approval at a time: each is computed from the allowance observed when
+ * it was prepared.
+ */
 export async function prepareSinFeeApproval(
   client: PublicClient,
   deployment: Deployment,
   locator: AtomLocator,
   seller: Address,
-  amount: bigint,
+  change: SinAllowanceChange,
 ) {
-  uint(amount);
+  requireCondition(
+    typeof change === 'object' &&
+      change !== null &&
+      (('revoke' in change && change.revoke === true && !('increaseBy' in change)) ||
+        ('increaseBy' in change && !('revoke' in change))),
+    'SIN allowance change must be { increaseBy } or { revoke: true }',
+  );
+  const increaseBy = 'increaseBy' in change ? change.increaseBy : undefined;
+  if (increaseBy !== undefined) {
+    uint(increaseBy);
+    requireCondition(increaseBy > 0n, 'SIN allowance increase must be positive');
+  }
   const terms = await readSinSaleFee(client, deployment, locator, { blockTag: 'latest' });
   requireCondition(terms.status === 'available', 'SIN fee approval requires ATP 2.5');
   requireCondition(
     terms.eligible &&
-      (terms.canElect || amount === 0n) &&
+      (terms.canElect || increaseBy === undefined) &&
       equalAddress(terms.atom.receipt.rootSeller, seller),
     'SIN fee approval requires the root seller of an eligible stablecoin Atom',
   );
-  return approvalCall(deployment, terms.sinToken, terms.spender, amount, seller);
+  let total = 0n;
+  if (increaseBy !== undefined) {
+    const current = (await callAt(
+      client,
+      terms.sinToken,
+      abis.SIN,
+      'allowance',
+      [seller, terms.spender],
+      terms.observation,
+    )) as bigint;
+    await confirmObservation(client, terms.observation);
+    total = current + increaseBy > MAX_UINT256 ? MAX_UINT256 : current + increaseBy;
+  }
+  return approvalCall(deployment, terms.sinToken, terms.spender, total, seller);
 }

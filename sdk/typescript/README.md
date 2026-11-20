@@ -141,10 +141,19 @@ the principal in full. Disputed settlements use their dispute fee rules.
     const fee = await atp.read.sinFee(locator);
     if (fee.status === 'available' && fee.canElect && fee.quote) {
       const cap = fee.quote.amount;
-      const approval = await atp.prepare.sinFeeApproval(locator, rootSeller, cap);
+      // Adds this Atom's cap to the Seller's shared allowance; it never lowers it.
+      const approval = await atp.prepare.sinFeeApproval(locator, rootSeller, { increaseBy: cap });
       const election = await atp.prepare.sinFeeElection(locator, rootSeller, cap, expiresAt);
       // Simulate and submit each call separately with the root Seller's wallet.
     }
+
+The SIN allowance is one ERC20 allowance from the Seller to the SettlementEngine. It is
+shared by all of the Seller's Atoms on that engine and is separate from each Atom's cap,
+which the election sets. `{ increaseBy }` adds to the allowance observed when the call is
+prepared, so authorizing a further Atom leaves earlier elections and the allowance they
+rely on unchanged. The shared allowance funds elected Atoms in settlement order until it
+is exhausted. Prepare and submit one approval at a time, because each is computed from the
+allowance observed when it was prepared.
 
 `read.sinFee` returns `unsupported` for a verified 2.4 Atom. For 2.5 it returns the current
 rate, election, indicative quote, and company and ecosystem claim records at the same
@@ -156,8 +165,8 @@ The quote reflects the observed rate. Election, funding and allowance are checke
 at finalization. The `SIN` runtime binding is required to prepare an approval. The spender is
 the Atom's snapshotted SettlementEngine, including after another config activates.
 
-Use cap and expiry `0n, 0n` to clear an open election. Use amount `0n` to revoke the engine's
-token allowance. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
+Use cap and expiry `0n, 0n` to clear an open election. Use `{ revoke: true }` to set the
+engine's token allowance to zero; no other change lowers it. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
 amount and recipient. Anyone can submit the claim to pay the snapshotted recipient.
 
 ## Admission rules added at ba2491a (BH-01, BH-02, BH-03)

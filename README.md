@@ -16,7 +16,10 @@ The policy administrator configures a rate publisher for each reviewed stablecoi
 address. The publisher sets a positive SIN-per-stablecoin ratio in token base
 units and an expiry. The Seller root may call `setSinFeeElection` on the Atom's
 SettlementEngine to set a SIN cap and expiry, and may approve that Engine to
-spend SIN. Setting the election does not transfer or lock SIN.
+spend SIN. Setting the election does not transfer or lock SIN. The approval is
+one allowance shared by all of the Seller's Atoms on that Engine and is separate
+from each Atom's cap: authorizing a further Atom adds to it rather than replacing
+it, and the allowance funds elected Atoms until it is exhausted.
 
 The normal confirmation and timeout paths attempt the 150 BPS-equivalent fee
 in SIN when the election and rate are usable. Successful collection pays the

@@ -39,6 +39,7 @@ import type { DecisionPackage } from './disputes.js';
 import { prepareFeeClaim, prepareMetadataPublish, prepareReceiptClaim } from './metadata.js';
 import type { MetadataInput } from './metadata.js';
 import { prepareSinFeeApproval, prepareSinFeeElection, readSinSaleFee } from './sin-fees.js';
+import type { SinAllowanceChange } from './sin-fees.js';
 
 export function createAtpClient(options: { publicClient: PublicClient; deployment: Deployment }) {
   const client = options.publicClient,
@@ -95,8 +96,8 @@ export function createAtpClient(options: { publicClient: PublicClient; deploymen
         maxSinFee: bigint,
         validUntil: bigint,
       ) => prepareSinFeeElection(client, deployment, locator, seller, maxSinFee, validUntil),
-      sinFeeApproval: (locator: AtomLocator, seller: Address, amount: bigint) =>
-        prepareSinFeeApproval(client, deployment, locator, seller, amount),
+      sinFeeApproval: (locator: AtomLocator, seller: Address, change: SinAllowanceChange) =>
+        prepareSinFeeApproval(client, deployment, locator, seller, change),
       metadata: (
         locator: AtomLocator,
         publisher: Address,
