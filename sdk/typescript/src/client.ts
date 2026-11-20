@@ -8,6 +8,7 @@ import type {
 } from 'viem';
 import { abis } from './generated.js';
 import {
+  inspectDeployment,
   readAtom,
   readCanonicalAssetId,
   readView,
@@ -53,6 +54,7 @@ export function createAtpClient(options: { publicClient: PublicClient; deploymen
       sinFee: (locator: AtomLocator, options?: ReadOptions) =>
         readSinSaleFee(client, deployment, locator, options),
       verify: (options?: ReadOptions) => verifyDeployment(client, deployment, options),
+      inspect: (options?: ReadOptions) => inspectDeployment(client, deployment, options),
       authorityEndpoints: (options?: ReadOptions) =>
         verifyAuthorityEndpoints(client, deployment, options),
       canonicalAssetId: (rootSeller: Address, objectRef: Hex, options?: ReadOptions) =>

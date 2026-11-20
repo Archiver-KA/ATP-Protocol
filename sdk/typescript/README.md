@@ -110,6 +110,21 @@ read.view(module, method, args) performs a verified typed view. read.atom return
 only available Core facts; private deadlines/policy history are explicitly
 unavailable. It never derives ATP state from Orders, metadata or the UI clock.
 
+read.verify() gates a read or a write: it throws on the first binding that does not
+match the pinned deployment. read.inspect() makes the same comparisons through the
+same code and returns all of them instead of throwing: one check per module runtime
+hash, the protocol version, the registry link, the configuration id, and one per
+module the configuration binds, each with what was expected, what was observed and
+whether it matched. A check is `unchecked` when a comparison it depends on did not
+match, so nothing read from a contract that is not the pinned code is reported as a
+fact. `ok` is true exactly when read.verify() succeeds for the same observation. Use
+it to show which binding differs; it is not a substitute for read.verify().
+The protocol version must be 2.4.0 or 2.5.0, and exactly the record's
+`protocolVersion` when it pins one. The configuration id is hashed under the domain
+label of the reported version, so it is `unchecked` when AtomCore reports any other
+version. read.verify() returns the verified `protocolVersion`; read.inspect() reports
+the version AtomCore gave whenever it is a supported one.
+
 ## Optional SIN fee on stablecoin sales
 
 In 2.5, the root Seller can elect to pay an ordinary stablecoin sale fee in SIN. The fee
