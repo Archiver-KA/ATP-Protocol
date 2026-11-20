@@ -250,6 +250,7 @@ async function collectDeploymentChecks(
   client: PublicClient,
   deployment: Deployment,
   options: ReadOptions,
+  stopAtRuntimeMismatch = false,
 ): Promise<DeploymentInspection & { readonly configRevert?: AtpError }> {
   const observation = await observe(client, deployment, options);
   const entries = Object.entries(deployment.modules) as [ModuleName, RuntimeBinding | undefined][];
@@ -277,6 +278,10 @@ async function collectDeploymentChecks(
     registry = binding(deployment, 'ProtocolConfigRegistry').address;
   const matched = (name: ModuleName) =>
     runtime.some((c) => c.module === name && c.status === 'match');
+  // Verification needs only the first runtime mismatch. Reading AtomCore or the registry first
+  // would let an unrelated provider failure surface instead of the mismatch.
+  if (stopAtRuntimeMismatch && runtime.some((c) => c.status === 'mismatch'))
+    return { ok: false, checks: runtime, observation };
   const checks: DeploymentCheck[] = [...runtime];
   // Version, registry link and configuration are read from AtomCore and the registry, so they
   // are facts only when both carry the pinned code.
@@ -517,7 +522,7 @@ export async function verifyDeployment(
   options: ReadOptions = {},
 ) {
   const { checks, protocolVersion, config, observation, configRevert } =
-    await collectDeploymentChecks(client, deployment, options);
+    await collectDeploymentChecks(client, deployment, options, true);
   const failed = (kind: DeploymentCheck['kind']) =>
     checks.find((c) => c.kind === kind && c.status === 'mismatch');
   const runtime = failed('runtime');

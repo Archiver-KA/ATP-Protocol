@@ -111,8 +111,10 @@ only available Core facts; private deadlines/policy history are explicitly
 unavailable. It never derives ATP state from Orders, metadata or the UI clock.
 
 read.verify() gates a read or a write: it throws on the first binding that does not
-match the pinned deployment. read.inspect() makes the same comparisons through the
-same code and returns all of them instead of throwing: one check per module runtime
+match the pinned deployment. It compares every module's runtime first and throws the
+first mismatch, in the record's order, before it reads anything from a contract.
+read.inspect() makes the same comparisons through the same code and returns all of
+them instead of throwing: one check per module runtime
 hash, the protocol version, the registry link, the configuration id, and one per
 module the configuration binds, each with what was expected, what was observed and
 whether it matched. A check is `unchecked` when a comparison it depends on did not

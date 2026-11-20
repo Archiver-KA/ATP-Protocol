@@ -173,6 +173,24 @@ it('C8 names the one module whose code differs and still checks the rest', async
   expect(await verdict(world)).toBe('Runtime mismatch: TimeExecutor');
 });
 
+it('C8 verification throws a runtime mismatch before any contract read', async () => {
+  // A provider that would fail the version read cannot hide the EscrowVault mismatch.
+  const world = { code: { [a(3)]: '0x6001' }, fail: { protocolVersion: 'provider' as const } };
+  const { rpc, calls } = mock(world);
+  await expect(verifyDeployment(rpc, deployment)).rejects.toMatchObject({
+    code: 'DEPLOYMENT_MISMATCH',
+    message: 'Runtime mismatch: EscrowVault',
+  });
+  expect(calls.some((c) => c.method === 'eth_call')).toBe(false);
+  // With several modules wrong, the first in the record's order is named.
+  const several = { code: { [a(9)]: '0x6001', [a(4)]: '0x' } };
+  expect(await verdict(several)).toBe('Runtime mismatch: AssetRegistry');
+  // The inspection still reads on, so that provider failure is thrown there.
+  await expect(inspectDeployment(mock(world).rpc, deployment)).rejects.toMatchObject({
+    code: 'RPC_ERROR',
+  });
+});
+
 it('C8 reports an address with no code as observed null', async () => {
   const world = { code: { [a(3)]: '0x' } };
   const r = await inspectDeployment(mock(world).rpc, deployment);
