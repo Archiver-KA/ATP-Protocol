@@ -7,7 +7,7 @@
   "documentationCommit": "96103c0da36fd27225a9aaa57913718ec4d676d9",
   "documentationCommitNote": "Historical documentation pin for the signed schemas and enums.",
   "pinnedSourceFileCount": 293,
-  "sourceManifestSHA256": "7ab88e7e0ca6fb70da4ced8004a41ab028724eff6eca7b1941e6631e326b3dd1",
+  "sourceManifestSHA256": "0a55481d86ecbc88381d74bf78df1e32113268802b2a87880c8b98950a303c9f",
   "documentationManifestSHA256": "75a752768f6a4366891fafd98db5f66eb98c09e96b22f9c21bd2c8c98f800cc5",
   "normativeTypeStringsSHA256": "08c7125b1a77e044e66cc6d8ca9912ece93d4c33f624280e5678ff833d203383",
   "normativeEnumsSHA256": "eec786c5a9b1873f6b610c1f68f2d21547ddc43a1056a81be3ff1fe0d83f83fd",
@@ -51,8 +51,8 @@
     },
     "SettlementEngine": {
       "abiSHA256": "63b27d698816d96bd827dbf5e8d4aba3f741d5cee954032e59f07eaa3a9ac17b",
-      "creationBytecodeSHA256": "14c0b874989813389d02bcb21cc4122293b261ee958cfdbe92767514d9751aa7",
-      "templateRuntimeSHA256": "f2074617b8814cd306db14d1d89bb86280dad2bc5bd684a817fd120080abd882"
+      "creationBytecodeSHA256": "bce366401d453d2ed58948de753b2c7a94e7d3fd9bb949a55de16b494c224a76",
+      "templateRuntimeSHA256": "4f422a226602d9b2bb80598145ad789df86aee815e655b1b9e9dfc56002f14c7"
     },
     "DelegationManager": {
       "abiSHA256": "81b2137ecd09240705404144c02f88c8b360c5bd5f0e09b0642d57ea38dcb7e3",

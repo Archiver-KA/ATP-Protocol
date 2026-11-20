@@ -330,6 +330,10 @@ contract SettlementEngine is
         ) return (false, 0);
         uint256 basis = Math.mulDiv(gross, ATPFeeRules.SIN_TOTAL_FEE_BPS, ATPTypes.BPS_DENOMINATOR);
         // An unrepresentable conversion takes the stablecoin path along with an over-cap price.
+        // This bound is exact; keep `>`. With q = floor(MAX * denominator / numerator), every
+        // basis <= q has basis * numerator / denominator <= MAX, so its ceiling is at most MAX
+        // too, because MAX is an integer. basis = q + 1 exceeds MAX. A `>=` would send the
+        // representable basis == q to the stablecoin path (SinFeeQuoteBoundary.t.sol).
         if (
             numerator > denominator
                 && basis > Math.mulDiv(type(uint256).max, denominator, numerator)
