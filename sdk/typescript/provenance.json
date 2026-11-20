@@ -1,8 +1,8 @@
 {
   "protocolVersion": "2.5.0",
   "sourceRepository": "Archiver-KA/ATP-Protocol",
-  "sourceCommit": "136418237513ae959b6f75a43997c49188d69323",
-  "sourceCommitNote": "Candidate Solidity and on-chain test commit, including the pinned metadata builder.",
+  "sourceCommit": "424a97e18e146fd27ad56f07ad31c57e6601d057",
+  "sourceCommitNote": "Last commit that changes a pinned source; check mode verifies that its tree reproduces the source manifest.",
   "documentationRepository": "Archiver-KA/ATP-Protocol-Docs",
   "documentationCommit": "96103c0da36fd27225a9aaa57913718ec4d676d9",
   "documentationCommitNote": "Historical documentation pin for the signed schemas and enums.",
