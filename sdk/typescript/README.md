@@ -149,8 +149,9 @@ the principal in full. Disputed settlements use their dispute fee rules.
 `read.sinFee` returns `unsupported` for a verified 2.4 Atom. For 2.5 it returns the current
 rate, election, indicative quote, and company and ecosystem claim records at the same
 canonical block. If the fee policy omits the optional rate getter or returns malformed
-data, the rate and quote are unavailable. `quoteSinSaleFee` computes the conversion from
-raw bigint base units.
+data, the rate and quote are unavailable. The rate's `publisher` is `undefined` when no
+publisher is appointed for the pair, when the getter is absent, or when its word is not a
+canonical address. `quoteSinSaleFee` computes the conversion from raw bigint base units.
 The quote reflects the observed rate. Election, funding and allowance are checked on-chain
 at finalization. The `SIN` runtime binding is required to prepare an approval. The spender is
 the Atom's snapshotted SettlementEngine, including after another config activates.

@@ -1,5 +1,6 @@
-import { decodeAbiParameters, encodeFunctionData, getAddress } from 'viem';
+import { decodeAbiParameters, encodeFunctionData } from 'viem';
 import type { Address, ContractFunctionReturnType, PublicClient } from 'viem';
+import { addressFromWord } from './abi-words.js';
 import { FeeKind } from './constants.js';
 import { AtpError } from './errors.js';
 import { quoteSinSaleFee } from './fees.js';
@@ -111,10 +112,8 @@ export async function readSinSaleFee(
   await confirmObservation(client, observation);
   const [maxSinFee, electionValidUntil] = election;
   const eligible = !equalAddress(escrow.token, sinToken);
-  const publisher =
-    publisherWord && /^0x0{24}/.test(publisherWord)
-      ? getAddress('0x' + publisherWord.slice(26))
-      : undefined;
+  // An unset publisher reads back as the zero address; report it as no publisher.
+  const publisher = addressFromWord(publisherWord);
   let rate:
     | { publisher: Address | undefined; numerator: bigint; denominator: bigint; validUntil: bigint }
     | undefined;
