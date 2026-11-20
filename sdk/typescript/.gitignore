@@ -4,3 +4,6 @@ coverage/
 test/artifacts/
 *.tgz
 .consumer/
+# Rewritten by check:package and test:replay on every run; CI is the record.
+evidence/package-check.json
+evidence/replay/

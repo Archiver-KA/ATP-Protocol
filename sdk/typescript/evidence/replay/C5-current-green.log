@@ -1,9 +1,0 @@
-
- RUN  v4.1.9 /workspace/atp-change/evm/sdk/typescript
-
-
- Test Files  1 passed (1)
-      Tests  3 passed (3)
-   Start at  18:36:45
-   Duration  1.76s (transform 919ms, setup 0ms, import 1.36s, tests 38ms, environment 0ms)
-
