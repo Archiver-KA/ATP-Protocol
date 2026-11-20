@@ -166,7 +166,12 @@ at finalization. The `SIN` runtime binding is required to prepare an approval. T
 the Atom's snapshotted SettlementEngine, including after another config activates.
 
 Use cap and expiry `0n, 0n` to clear an open election. Use `{ revoke: true }` to set the
-engine's token allowance to zero; no other change lowers it. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
+engine's token allowance to zero. Within this SDK that is the only way to lower it:
+`prepare.approval` accepts only the pinned Vault as spender and refuses the
+SettlementEngine with `UNSAFE_APPROVAL`, and `simulate` and `write` refuse an engine
+approval that does not follow from its recorded basis or would lower the current
+allowance without `revoke`. The SDK cannot stop the Seller from calling the SIN token
+directly. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
 amount and recipient. Anyone can submit the claim to pay the snapshotted recipient.
 
 ## Admission rules added at ba2491a (BH-01, BH-02, BH-03)

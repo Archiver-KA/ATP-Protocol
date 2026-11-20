@@ -8,7 +8,7 @@ import { abis } from './generated.js';
 import { PROTOCOL_VERSION } from './hashing.js';
 import { binding, callAt, confirmObservation, rawRequest, readAtom } from './read.js';
 import type { AtomLocator, Deployment, Observation, ReadOptions } from './read.js';
-import { approvalCall, prepareCall } from './transactions.js';
+import { prepareCall, sinFeeApprovalCall } from './transactions.js';
 import { equalAddress, hex, requireCondition, uint } from './validation.js';
 
 function isContractRevert(error: unknown): boolean {
@@ -191,13 +191,16 @@ export async function prepareSinFeeElection(
  * That allowance is one ERC20 allowance shared by every Atom the Seller has on that engine, and
  * it is separate from each Atom's elected cap. `increaseBy` adds to the allowance observed when
  * the call is prepared, so authorizing a further Atom never lowers or replaces what earlier
- * elections rely on. Only `revoke` lowers it, to zero.
+ * elections rely on; `revoke` sets it to zero.
+ *
+ * Within this SDK nothing else can set it: prepare.approval refuses the SettlementEngine as a
+ * spender, and simulate and write refuse an engine approval that does not follow from its
+ * recorded basis or that would lower the current allowance without `revoke` (UNSAFE_APPROVAL).
+ * The SDK cannot stop the Seller from calling the SIN token directly.
  */
 export type SinAllowanceChange =
   | { readonly increaseBy: bigint; readonly revoke?: never }
   | { readonly revoke: true; readonly increaseBy?: never };
-
-const MAX_UINT256 = (1n << 256n) - 1n;
 
 /**
  * Prepares the Seller's SIN approval of the Atom's snapshotted engine. The new total is the
@@ -232,18 +235,20 @@ export async function prepareSinFeeApproval(
       equalAddress(terms.atom.receipt.rootSeller, seller),
     'SIN fee approval requires the root seller of an eligible stablecoin Atom',
   );
-  let total = 0n;
-  if (increaseBy !== undefined) {
-    const current = (await callAt(
-      client,
-      terms.sinToken,
-      abis.SIN,
-      'allowance',
-      [seller, terms.spender],
-      terms.observation,
-    )) as bigint;
-    await confirmObservation(client, terms.observation);
-    total = current + increaseBy > MAX_UINT256 ? MAX_UINT256 : current + increaseBy;
-  }
-  return approvalCall(deployment, terms.sinToken, terms.spender, total, seller);
+  const from = (await callAt(
+    client,
+    terms.sinToken,
+    abis.SIN,
+    'allowance',
+    [seller, terms.spender],
+    terms.observation,
+  )) as bigint;
+  await confirmObservation(client, terms.observation);
+  return sinFeeApprovalCall(
+    deployment,
+    terms.sinToken,
+    terms.spender,
+    increaseBy === undefined ? { from, revoke: true } : { from, increaseBy },
+    seller,
+  );
 }

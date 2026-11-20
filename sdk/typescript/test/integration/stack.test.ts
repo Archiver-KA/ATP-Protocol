@@ -1,6 +1,7 @@
 import { beforeAll, beforeEach, expect, it } from 'vitest';
 import {
   encodeAbiParameters,
+  encodeFunctionData,
   getAddress,
   hashTypedData,
   keccak256,
@@ -320,6 +321,41 @@ it('a further elected Atom keeps the shared SIN allowance funding the earlier on
   await expect(
     atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n, revoke: true } as any),
   ).rejects.toThrow(/increaseBy/);
+
+  // No generic or hand-built approval can lower the shared 526 to one Atom's 263.
+  const engine = getAddress(f.addr.SettlementEngine);
+  const codeOf = async (run: () => unknown) => {
+    try {
+      await run();
+      return null;
+    } catch (error: any) {
+      return error.code ?? error.message;
+    }
+  };
+  expect(await codeOf(() => atp.prepare.approval(f.addr.SIN, engine, 263n, seller))).toBe(
+    'UNSAFE_APPROVAL',
+  );
+  const lower = (call: any, basis?: unknown) => {
+    const { sinAllowance: _basis, ...bare } = call;
+    return {
+      ...bare,
+      ...(basis === undefined ? {} : { sinAllowance: basis }),
+      args: [engine, 263n],
+      data: encodeFunctionData({ abi: abis.SIN, functionName: 'approve', args: [engine, 263n] }),
+    };
+  };
+  const legit = await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n });
+  expect(legit.args).toEqual([engine, 527n]);
+  for (const forged of [
+    lower(legit),
+    lower(legit, legit.sinAllowance),
+    lower(legit, { from: 0n, increaseBy: 263n }),
+  ])
+    expect(await codeOf(() => simulate(pc, f.d, forged as any))).toBe('UNSAFE_APPROVAL');
+  expect(await allowance()).toBe(2n * 263n);
+  // The generic path still prepares and simulates the exact Vault approval.
+  const vaultApproval = atp.prepare.approval(token, f.addr.EscrowVault, 1n, accounts[1]!.address);
+  expect((await simulate(pc, f.d, vaultApproval)).call.args).toEqual([f.addr.EscrowVault, 1n]);
 
   for (const locator of [first, second]) {
     const result = await execute(
