@@ -1,8 +1,8 @@
 import { decodeAbiParameters, encodeFunctionData } from 'viem';
 import type { Address, ContractFunctionReturnType, PublicClient } from 'viem';
 import { addressFromWord } from './abi-words.js';
+import { isContractRevert } from './reverts.js';
 import { FeeKind } from './constants.js';
-import { AtpError } from './errors.js';
 import { quoteSinSaleFee } from './fees.js';
 import { abis } from './generated.js';
 import { PROTOCOL_VERSION } from './hashing.js';
@@ -10,17 +10,6 @@ import { binding, callAt, confirmObservation, rawRequest, readAtom } from './rea
 import type { AtomLocator, Deployment, Observation, ReadOptions } from './read.js';
 import { prepareCall, sinFeeApprovalCall } from './transactions.js';
 import { equalAddress, hex, requireCondition, uint } from './validation.js';
-
-function isContractRevert(error: unknown): boolean {
-  if (!(error instanceof AtpError)) return false;
-  if (error.code === 'PROTOCOL_REVERT') return true;
-  let cause = error.cause;
-  for (let depth = 0; depth < 12 && cause instanceof Error; depth++, cause = cause.cause) {
-    if (('code' in cause && cause.code === 3) || /\bexecution reverted\b/i.test(cause.message))
-      return true;
-  }
-  return false;
-}
 
 async function readOptionalPolicyWords(
   client: PublicClient,

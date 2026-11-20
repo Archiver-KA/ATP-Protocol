@@ -63,6 +63,8 @@ type World = {
   unknownConfig?: boolean;
   /** What the fee policy reports as its SIN token. */
   sinToken?: string;
+  /** How a call fails instead of answering: a contract revert or a provider failure. */
+  fail?: Record<string, 'revert' | 'provider'>;
 };
 function mock(world: World = {}) {
   const calls: any[] = [];
@@ -85,6 +87,10 @@ function mock(world: World = {}) {
             ? abis.SettlementFeePolicy
             : abis.ProtocolConfigRegistry;
       const decoded = decodeFunctionData({ abi, data: arg.params[0].data }) as any;
+      const failure = world.fail?.[decoded.functionName];
+      if (failure === 'revert')
+        throw Object.assign(new Error('execution reverted'), { code: 3, data: '0x' });
+      if (failure === 'provider') throw new Error('provider down');
       const result =
         decoded.functionName === 'sinToken'
           ? (world.sinToken ?? SIN)
@@ -339,6 +345,27 @@ it('C8 binds a 2.5.0 fee policy to the pinned SIN token and runtime', async () =
   expect(await verdict({ sinToken: a(33) }, legacy)).toBeNull();
 });
 
+it('C8 a fee policy whose sinToken reverts is a SIN binding mismatch, not a throw', async () => {
+  const world = { version: '2.5.0', fail: { sinToken: 'revert' as const } };
+  const r = await inspectDeployment(mock(world).rpc, deployment25);
+  expect(r.ok).toBe(false);
+  expect(row(r, 'sinBinding', 'SIN')).toMatchObject({
+    status: 'mismatch',
+    expected: SIN,
+    observed: null,
+  });
+  expect(r.checks.filter((c) => c.status !== 'match')).toHaveLength(1);
+  expect(await verdict(world, deployment25)).toBe('SIN binding mismatch');
+  // A provider failure is still a failure to read, thrown by both.
+  const down = { version: '2.5.0', fail: { sinToken: 'provider' as const } };
+  await expect(inspectDeployment(mock(down).rpc, deployment25)).rejects.toMatchObject({
+    code: 'RPC_ERROR',
+  });
+  await expect(verifyDeployment(mock(down).rpc, deployment25)).rejects.toMatchObject({
+    code: 'RPC_ERROR',
+  });
+});
+
 it('C8 a 2.5.0 deployment pinned as 2.4.0 is a version mismatch', async () => {
   const pinned = { ...deployment25, protocolVersion: '2.4.0' as const };
   const r = await inspectDeployment(mock({ version: '2.5.0' }).rpc, pinned);
@@ -422,6 +449,7 @@ it('C8 ok is true exactly when verification succeeds', async () => {
     [{ version: '2.5.0', code: { [SIN]: '0x6001' } }, deployment25],
     [{ version: '2.5.0' }, { ...deployment25, modules }],
     [{ sinToken: a(33) }, { ...deployment, modules: deployment25.modules }],
+    [{ version: '2.5.0', fail: { sinToken: 'revert' } }, deployment25],
   ];
   for (const [world, dep] of worlds) {
     const r = await inspectDeployment(mock(world).rpc, dep);

@@ -20,6 +20,7 @@ import {
   uint,
 } from './validation.js';
 import { AtpError, asAtpError } from './errors.js';
+import { isContractRevert } from './reverts.js';
 
 export type ModuleName = keyof typeof abis;
 export type RuntimeBinding = { readonly address: Address; readonly runtimeHash: Hex };
@@ -172,7 +173,8 @@ export async function readView<
  * - `configBinding`: the configuration names the pinned address for a module it binds.
  * - `sinBinding` (2.5.0 only): the configured fee policy names the pinned SIN token. A 2.5.0
  *   record must pin both `SettlementFeePolicy` and `SIN`; `expected` is `unpinned` and the
- *   row a mismatch when it does not. The SIN code itself is its `runtime` row.
+ *   row a mismatch when it does not. A policy whose `sinToken()` reverts is a mismatch with
+ *   nothing observed. The SIN code itself is its `runtime` row.
  *
  * `unchecked` means a comparison it depends on did not match, so the value was not read:
  * nothing read from a contract whose code is not the pinned code is reported as a fact.
@@ -395,22 +397,30 @@ async function collectDeploymentChecks(
       configMatches &&
       matched('SettlementFeePolicy') &&
       equalAddress(policy.address, cfg.feePolicy);
-    const sinToken =
-      vouched && pinnedSin
-        ? ((await callAt(
-            client,
-            policy.address,
-            abis.SettlementFeePolicy,
-            'sinToken',
-            [],
-            observation,
-          )) as Address)
-        : null;
+    let sinToken: Address | null = null;
+    let sinReverted = false;
+    if (vouched && pinnedSin) {
+      try {
+        sinToken = (await callAt(
+          client,
+          policy.address,
+          abis.SettlementFeePolicy,
+          'sinToken',
+          [],
+          observation,
+        )) as Address;
+      } catch (error) {
+        // A policy that cannot name its SIN is an answer about the binding, as a registry that
+        // does not hold the pinned id is; a provider failure is still thrown.
+        if (!isContractRevert(error)) throw error;
+        sinReverted = true;
+      }
+    }
     checks.push({
       kind: 'sinBinding',
       module: 'SIN',
       status:
-        !policy || !pinnedSin
+        !policy || !pinnedSin || sinReverted
           ? 'mismatch'
           : sinToken === null
             ? 'unchecked'
