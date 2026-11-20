@@ -171,6 +171,10 @@ export async function readView<
  *   one this SDK supports, because no label applies. `observed` is null when the registry
  *   reverts for the pinned id, which is how it answers for an id it does not hold.
  * - `configBinding`: the configuration names the pinned address for a module it binds.
+ * - `engineFeePolicy` (2.5.0 only): the pinned SettlementEngine, which collects the SIN fee
+ *   through its own immutable fee policy, names the configured fee policy. The registry enforces
+ *   this only at activation, so it is read back. A 2.5.0 record must pin `SettlementEngine`; a
+ *   reverting read is a mismatch with nothing observed.
  * - `sinBinding` (2.5.0 only): the configured fee policy names the pinned SIN token. A 2.5.0
  *   record must pin both `SettlementFeePolicy` and `SIN`; `expected` is `unpinned` and the
  *   row a mismatch when it does not. A policy whose `sinToken()` reverts is a mismatch with
@@ -181,7 +185,13 @@ export async function readView<
  */
 export type DeploymentCheck = {
   readonly kind:
-    'runtime' | 'protocolVersion' | 'registryLink' | 'configId' | 'configBinding' | 'sinBinding';
+    | 'runtime'
+    | 'protocolVersion'
+    | 'registryLink'
+    | 'configId'
+    | 'configBinding'
+    | 'engineFeePolicy'
+    | 'sinBinding';
   readonly module?: ModuleName;
   readonly status: 'match' | 'mismatch' | 'unchecked';
   readonly expected: string;
@@ -390,6 +400,43 @@ async function collectDeploymentChecks(
   if (reported === PROTOCOL_VERSION) {
     // A 2.5.0 release can collect its fee in SIN, so the record pins the token the fee policy
     // names. It is read only from a policy whose code and binding are the pinned ones.
+    const engine = deployment.modules.SettlementEngine;
+    const engineVouched =
+      engine !== undefined &&
+      configMatches &&
+      matched('SettlementEngine') &&
+      equalAddress(engine.address, cfg.settlementEngine);
+    let engineFeePolicy: Address | null = null;
+    let engineReverted = false;
+    if (engineVouched) {
+      try {
+        engineFeePolicy = (await callAt(
+          client,
+          engine.address,
+          abis.SettlementEngine,
+          'feePolicy',
+          [],
+          observation,
+        )) as Address;
+      } catch (error) {
+        if (!isContractRevert(error)) throw error;
+        engineReverted = true;
+      }
+    }
+    checks.push({
+      kind: 'engineFeePolicy',
+      module: 'SettlementEngine',
+      status:
+        !engine || engineReverted
+          ? 'mismatch'
+          : engineFeePolicy === null
+            ? 'unchecked'
+            : equalAddress(engineFeePolicy, cfg.feePolicy)
+              ? 'match'
+              : 'mismatch',
+      expected: cfg.feePolicy,
+      observed: engineFeePolicy,
+    });
     const policy = deployment.modules.SettlementFeePolicy;
     const pinnedSin = deployment.modules.SIN;
     const vouched =
@@ -481,6 +528,8 @@ export async function verifyDeployment(
     throw new AtpError('DEPLOYMENT_MISMATCH', 'Version, registry or config mismatch');
   const bound = failed('configBinding');
   if (bound) throw new AtpError('DEPLOYMENT_MISMATCH', 'Config module mismatch: ' + bound.module);
+  if (failed('engineFeePolicy'))
+    throw new AtpError('DEPLOYMENT_MISMATCH', 'Engine fee policy mismatch');
   if (failed('sinBinding')) throw new AtpError('DEPLOYMENT_MISMATCH', 'SIN binding mismatch');
   // No mismatch means nothing was left unchecked, so the version and configuration were read.
   if (!config || !protocolVersion)

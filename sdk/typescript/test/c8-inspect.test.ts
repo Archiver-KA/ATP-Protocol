@@ -63,6 +63,8 @@ type World = {
   unknownConfig?: boolean;
   /** What the fee policy reports as its SIN token. */
   sinToken?: string;
+  /** What the settlement engine reports as its fee policy. */
+  engineFeePolicy?: string;
   /** How a call fails instead of answering: a contract revert or a provider failure. */
   fail?: Record<string, 'revert' | 'provider'>;
 };
@@ -85,7 +87,9 @@ function mock(world: World = {}) {
           ? abis.AtomCore
           : to === a(5)
             ? abis.SettlementFeePolicy
-            : abis.ProtocolConfigRegistry;
+            : to === a(6)
+              ? abis.SettlementEngine
+              : abis.ProtocolConfigRegistry;
       const decoded = decodeFunctionData({ abi, data: arg.params[0].data }) as any;
       const failure = world.fail?.[decoded.functionName];
       if (failure === 'revert')
@@ -94,13 +98,15 @@ function mock(world: World = {}) {
       const result =
         decoded.functionName === 'sinToken'
           ? (world.sinToken ?? SIN)
-          : decoded.functionName === 'protocolVersion'
-            ? (world.version ?? '2.4.0')
-            : decoded.functionName === 'configRegistry'
-              ? (world.backlink ?? a(2))
-              : decoded.functionName === 'getConfig'
-                ? (world.stored ?? config)
-                : undefined;
+          : decoded.functionName === 'feePolicy'
+            ? (world.engineFeePolicy ?? a(5))
+            : decoded.functionName === 'protocolVersion'
+              ? (world.version ?? '2.4.0')
+              : decoded.functionName === 'configRegistry'
+                ? (world.backlink ?? a(2))
+                : decoded.functionName === 'getConfig'
+                  ? (world.stored ?? config)
+                  : undefined;
       if (decoded.functionName === 'getConfig' && world.unknownConfig)
         throw Object.assign(new Error('execution reverted'), {
           code: 3,
@@ -366,6 +372,42 @@ it('C8 a fee policy whose sinToken reverts is a SIN binding mismatch, not a thro
   });
 });
 
+it('C8 requires the pinned 2.5.0 engine to collect through the configured fee policy', async () => {
+  const engineRow = (r: any) => row(r, 'engineFeePolicy', 'SettlementEngine');
+  const ok = await inspectDeployment(mock({ version: '2.5.0' }).rpc, deployment25);
+  expect(engineRow(ok)).toMatchObject({ status: 'match', expected: a(5), observed: a(5) });
+
+  // The engine's immutable fee policy is not the one the configuration names.
+  const drifted = { version: '2.5.0', engineFeePolicy: a(55) };
+  const r = await inspectDeployment(mock(drifted).rpc, deployment25);
+  expect(engineRow(r)).toMatchObject({ status: 'mismatch', expected: a(5), observed: a(55) });
+  expect(r.checks.filter((c) => c.status !== 'match')).toHaveLength(1);
+  expect(await verdict(drifted, deployment25)).toBe('Engine fee policy mismatch');
+
+  const reverted = { version: '2.5.0', fail: { feePolicy: 'revert' as const } };
+  expect(engineRow(await inspectDeployment(mock(reverted).rpc, deployment25))).toMatchObject({
+    status: 'mismatch',
+    observed: null,
+  });
+  expect(await verdict(reverted, deployment25)).toBe('Engine fee policy mismatch');
+
+  // Nothing is read from an engine that is not the pinned code.
+  const { rpc, calls } = mock({ version: '2.5.0', code: { [a(6)]: '0x6001' } });
+  expect(engineRow(await inspectDeployment(rpc, deployment25)).status).toBe('unchecked');
+  expect(calls.some((c) => c.method === 'eth_call' && c.params[0].to === a(6))).toBe(false);
+
+  // A 2.5.0 record must pin the engine; a 2.4.0 record has no such row.
+  const { SettlementEngine: _engine, ...withoutEngine } = deployment25.modules;
+  const unpinned = { ...deployment25, modules: withoutEngine };
+  expect(
+    engineRow(await inspectDeployment(mock({ version: '2.5.0' }).rpc, unpinned)),
+  ).toMatchObject({ status: 'mismatch', observed: null });
+  expect(await verdict({ version: '2.5.0' }, unpinned)).toBe('Engine fee policy mismatch');
+  const legacy = await inspectDeployment(mock({ engineFeePolicy: a(55) }).rpc, deployment);
+  expect(legacy.ok).toBe(true);
+  expect(engineRow(legacy)).toBeUndefined();
+});
+
 it('C8 a 2.5.0 deployment pinned as 2.4.0 is a version mismatch', async () => {
   const pinned = { ...deployment25, protocolVersion: '2.4.0' as const };
   const r = await inspectDeployment(mock({ version: '2.5.0' }).rpc, pinned);
@@ -450,6 +492,8 @@ it('C8 ok is true exactly when verification succeeds', async () => {
     [{ version: '2.5.0' }, { ...deployment25, modules }],
     [{ sinToken: a(33) }, { ...deployment, modules: deployment25.modules }],
     [{ version: '2.5.0', fail: { sinToken: 'revert' } }, deployment25],
+    [{ version: '2.5.0', engineFeePolicy: a(55) }, deployment25],
+    [{ version: '2.5.0', fail: { feePolicy: 'revert' } }, deployment25],
   ];
   for (const [world, dep] of worlds) {
     const r = await inspectDeployment(mock(world).rpc, dep);

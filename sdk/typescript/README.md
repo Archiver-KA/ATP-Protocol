@@ -124,9 +124,15 @@ The protocol version must be 2.4.0 or 2.5.0, and exactly the record's
 label of the reported version, so it is `unchecked` when AtomCore reports any other
 version. read.verify() returns the verified `protocolVersion`; read.inspect() reports
 the version AtomCore gave whenever it is a supported one. A 2.5.0 deployment record must
-also pin `SettlementFeePolicy` and `SIN`: the `sinBinding` check confirms that the pinned
-fee policy names the pinned SIN token, and the SIN code is checked by its `runtime` row
-like any other module. A 2.4.0 record is verified exactly as before.
+also pin `SettlementEngine`, `SettlementFeePolicy` and `SIN`. The `engineFeePolicy`
+check confirms that the pinned engine, which collects the SIN fee through its own
+immutable fee policy, names the configured fee policy. The `sinBinding` check confirms
+that this policy names the pinned SIN token; a policy whose `sinToken()` reverts is a
+mismatch with nothing observed. The SIN code is checked by its `runtime` row like any
+other module. A 2.4.0 record is verified exactly as before. The deployment record is the
+root of trust here: the SDK compares the SIN code with the pinned runtime hash, not with a
+canonical SIN template. Confirming that the pinned token is the canonical SIN asset is a
+deployment readback obligation of the specification, outside the SDK.
 
 ## Optional SIN fee on stablecoin sales
 
