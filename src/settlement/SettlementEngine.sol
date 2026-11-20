@@ -200,17 +200,21 @@ contract SettlementEngine is
             uint256 sellerFee = Math.mulDiv(sellerGross, heldFeeBps, ATPTypes.BPS_DENOMINATOR);
             result.sellerOut = sellerGross - sellerFee;
             result.buyerOut -= result.heldDisputeFee - sellerFee;
-        } else if (
-            decision.outcome == ATPTypes.TerminalOutcome.RELEASE
-                && fee.feeClass == ATPTypes.FeeClass.SUPPORTED_STABLECOIN
-                && _payOptionalSinFee(atomId, rootSeller, escrow.token, sellerGross, fee)
-        ) {
-            result.sellerOut = sellerGross;
         } else {
-            uint256 totalFee = Math.mulDiv(sellerGross, fee.totalFeeBps, ATPTypes.BPS_DENOMINATOR);
-            result.companyFee = totalFee / 2;
-            result.ecosystemFee = totalFee - result.companyFee;
-            result.sellerOut = sellerGross - totalFee;
+            // Ordinary routes only. Collecting the Seller's SIN moves tokens and writes claims,
+            // so it is an explicit step here rather than part of a branch condition.
+            bool sinPaid = decision.outcome == ATPTypes.TerminalOutcome.RELEASE
+                && fee.feeClass == ATPTypes.FeeClass.SUPPORTED_STABLECOIN
+                && _payOptionalSinFee(atomId, rootSeller, escrow.token, sellerGross, fee);
+            if (sinPaid) {
+                result.sellerOut = sellerGross;
+            } else {
+                uint256 totalFee =
+                    Math.mulDiv(sellerGross, fee.totalFeeBps, ATPTypes.BPS_DENOMINATOR);
+                result.companyFee = totalFee / 2;
+                result.ecosystemFee = totalFee - result.companyFee;
+                result.sellerOut = sellerGross - totalFee;
+            }
         }
 
         uint256 assetDistributed = decision.entitledToBuyer + decision.consumedForBuyer
