@@ -17,7 +17,12 @@ import { EscrowVault } from "../../src/settlement/EscrowVault.sol";
 import { SettlementEngine } from "../../src/settlement/SettlementEngine.sol";
 import { SettlementFeePolicy } from "../../src/settlement/SettlementFeePolicy.sol";
 import { ATPTypes } from "../../src/types/ATPTypes.sol";
-import { FeeOnTransferToken, MockERC20, PausableBlacklistToken } from "./mocks/MockTokens.sol";
+import {
+    FeeOnTransferToken,
+    MockERC20,
+    PausableBlacklistToken,
+    SenderFeeToken
+} from "./mocks/MockTokens.sol";
 
 contract RollbackAuthorityActor { }
 
@@ -28,7 +33,8 @@ contract SinFeeRollbackTest is Test {
     enum Cause {
         PAUSED,
         BLACKLISTED,
-        FEE_ON_TRANSFER
+        FEE_ON_TRANSFER,
+        PAYER_SURCHARGE
     }
 
     struct Snapshot {
@@ -60,6 +66,8 @@ contract SinFeeRollbackTest is Test {
     IERC20 internal sin;
     PausableBlacklistToken internal controlled;
     FeeOnTransferToken internal taxed;
+    SenderFeeToken internal surcharged;
+    uint256 internal sellerSinFunding;
     MockERC20 internal stable;
     ProtocolConfigRegistry internal configRegistry;
     AtomCore internal core;
@@ -88,8 +96,14 @@ contract SinFeeRollbackTest is Test {
         _assertRollsBack(atomId, Cause.FEE_ON_TRANSFER);
     }
 
+    /// @dev The Vault receives exactly the fee but the Seller is debited more.
+    function test_PayerSurchargeSinRollsBackRelease() public {
+        bytes32 atomId = _stuckAtom(Cause.PAYER_SURCHARGE, 30 days, 30 days);
+        _assertRollsBack(atomId, Cause.PAYER_SURCHARGE);
+    }
+
     function test_RateExpiryReleasesStuckAtomWithoutSeller() public {
-        for (uint8 cause; cause <= uint8(Cause.FEE_ON_TRANSFER); ++cause) {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
             bytes32 atomId = _stuckAtom(Cause(cause), 30 days, 1 hours);
             _assertRollsBack(atomId, Cause(cause));
             vm.warp(releaseAt + 1 hours + 1);
@@ -98,7 +112,7 @@ contract SinFeeRollbackTest is Test {
     }
 
     function test_ElectionExpiryReleasesStuckAtomWithoutSeller() public {
-        for (uint8 cause; cause <= uint8(Cause.FEE_ON_TRANSFER); ++cause) {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
             bytes32 atomId = _stuckAtom(Cause(cause), 1 hours, 30 days);
             _assertRollsBack(atomId, Cause(cause));
             vm.warp(releaseAt + 1 hours + 1);
@@ -107,11 +121,43 @@ contract SinFeeRollbackTest is Test {
     }
 
     function test_PolicyAdminRemovingPublisherReleasesStuckAtomWithoutSeller() public {
-        for (uint8 cause; cause <= uint8(Cause.FEE_ON_TRANSFER); ++cause) {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
             bytes32 atomId = _stuckAtom(Cause(cause), 30 days, 30 days);
             _assertRollsBack(atomId, Cause(cause));
             // This test contract holds POLICY_ADMIN_ROLE; removing the publisher deletes the rate.
             feePolicy.setSinRatePublisher(address(stable), address(0));
+            _assertKeeperReleasesOnStablecoinFee(atomId);
+        }
+    }
+
+    function test_PolicyAdminReplacingPublisherReleasesStuckAtomWithoutSeller() public {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
+            bytes32 atomId = _stuckAtom(Cause(cause), 30 days, 30 days);
+            _assertRollsBack(atomId, Cause(cause));
+            // Appointing a different publisher also deletes the pair's outstanding rate.
+            feePolicy.setSinRatePublisher(address(stable), address(0xB0B2));
+            assertEq(feePolicy.sinRatePublisher(address(stable)), address(0xB0B2));
+            _assertKeeperReleasesOnStablecoinFee(atomId);
+        }
+    }
+
+    function test_SellerRevokingElectionReleasesStuckAtom() public {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
+            bytes32 atomId = _stuckAtom(Cause(cause), 30 days, 30 days);
+            _assertRollsBack(atomId, Cause(cause));
+            vm.prank(SELLER);
+            engine.setSinFeeElection(atomId, 0, 0);
+            _assertKeeperReleasesOnStablecoinFee(atomId);
+        }
+    }
+
+    function test_SellerRevokingAllowanceReleasesStuckAtom() public {
+        for (uint8 cause; cause <= uint8(type(Cause).max); ++cause) {
+            bytes32 atomId = _stuckAtom(Cause(cause), 30 days, 30 days);
+            _assertRollsBack(atomId, Cause(cause));
+            // Approval does not move tokens, so neither the pause nor the blocklist stops it.
+            vm.prank(SELLER);
+            sin.approve(address(engine), 0);
             _assertKeeperReleasesOnStablecoinFee(atomId);
         }
     }
@@ -151,7 +197,7 @@ contract SinFeeRollbackTest is Test {
         assertTrue(finalizeds[0]);
         assertEq(_state(stuck), uint8(ATPTypes.AtomState.FINALIZED));
         assertEq(stable.balanceOf(SELLER), 2 * (GROSS - GROSS / 40));
-        assertEq(sin.balanceOf(SELLER), SIN_FEE);
+        assertEq(sin.balanceOf(SELLER), sellerSinFunding);
     }
 
     /// @dev Deploys a stack whose SIN has the given defect, opens an Atom, elects SIN with a live
@@ -166,14 +212,18 @@ contract SinFeeRollbackTest is Test {
         feePolicy.setSinRatePublisher(address(stable), PUBLISHER);
         vm.prank(PUBLISHER);
         feePolicy.publishSinRate(address(stable), 1, 1, uint64(releaseAt) + rateFor);
-        if (cause == Cause.FEE_ON_TRANSFER) taxed.mint(SELLER, SIN_FEE);
-        else controlled.mint(SELLER, SIN_FEE);
+        // A payer surcharge needs the extra balance, so the exact-debit check is what fails.
+        sellerSinFunding = cause == Cause.PAYER_SURCHARGE ? SIN_FEE + SIN_FEE / 100 : SIN_FEE;
+        if (cause == Cause.FEE_ON_TRANSFER) taxed.mint(SELLER, sellerSinFunding);
+        else if (cause == Cause.PAYER_SURCHARGE) surcharged.mint(SELLER, sellerSinFunding);
+        else controlled.mint(SELLER, sellerSinFunding);
         vm.startPrank(SELLER);
         engine.setSinFeeElection(atomId, SIN_FEE, uint64(releaseAt) + electionFor);
         sin.approve(address(engine), SIN_FEE);
         vm.stopPrank();
         if (cause == Cause.PAUSED) controlled.setPaused(true);
         if (cause == Cause.BLACKLISTED) controlled.setBlacklisted(SELLER, true);
+        if (cause == Cause.PAYER_SURCHARGE) surcharged.setChargedSender(SELLER);
     }
 
     function _assertRollsBack(bytes32 atomId, Cause cause) private {
@@ -182,9 +232,13 @@ contract SinFeeRollbackTest is Test {
             reason = abi.encodeWithSelector(PausableBlacklistToken.TokenPaused.selector);
         } else if (cause == Cause.BLACKLISTED) {
             reason = abi.encodeWithSelector(PausableBlacklistToken.Blacklisted.selector, SELLER);
-        } else {
+        } else if (cause == Cause.FEE_ON_TRANSFER) {
             reason = abi.encodeWithSelector(
                 EscrowVault.ExactDepositRequired.selector, SIN_FEE, SIN_FEE - SIN_FEE / 100
+            );
+        } else {
+            reason = abi.encodeWithSelector(
+                EscrowVault.ExactPayerDebitRequired.selector, SIN_FEE, SIN_FEE + SIN_FEE / 100
             );
         }
         Snapshot memory before = _snapshot(atomId);
@@ -208,7 +262,7 @@ contract SinFeeRollbackTest is Test {
         assertTrue(core.executeTimeout(atomId));
         assertEq(_state(atomId), uint8(ATPTypes.AtomState.FINALIZED));
         assertEq(stable.balanceOf(SELLER), GROSS - GROSS / 40);
-        assertEq(sin.balanceOf(SELLER), SIN_FEE);
+        assertEq(sin.balanceOf(SELLER), sellerSinFunding);
         assertEq(vault.totalAccounted(address(sin)), 0);
         IEscrowVault.FeeClaimView memory company =
             vault.feeClaimOf(atomId, IEscrowVault.FeeKind.COMPANY);
@@ -259,6 +313,9 @@ contract SinFeeRollbackTest is Test {
         if (cause == Cause.FEE_ON_TRANSFER) {
             taxed = new FeeOnTransferToken();
             sin = IERC20(address(taxed));
+        } else if (cause == Cause.PAYER_SURCHARGE) {
+            surcharged = new SenderFeeToken();
+            sin = IERC20(address(surcharged));
         } else {
             controlled = new PausableBlacklistToken();
             sin = IERC20(address(controlled));

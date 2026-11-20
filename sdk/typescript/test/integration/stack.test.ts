@@ -362,7 +362,9 @@ it('a further elected Atom keeps the shared SIN allowance funding the earlier on
       f,
       atp.prepare.call('AtomCore', 'confirmCompletion', [locator.atomId], accounts[1]!.address),
     );
-    expect(result.events.map((event) => event.eventName)).toContain('SinSaleFeePaid');
+    const names = result.events.map((event) => event.eventName);
+    expect(names).toContain('SinSaleFeePaid');
+    expect(names).not.toContain('SinSaleFeeFallback');
   }
   expect(
     await pc.readContract({
