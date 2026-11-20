@@ -276,7 +276,8 @@ function checkPrepared(deployment: Deployment, call: PreparedCall) {
 /**
  * Verifies a prepared call against the pinned deployment. With `preflight` (simulation before a
  * submission), a SIN fee approval must also not lower the Seller's current shared allowance
- * unless it is an explicit revocation.
+ * unless it is an explicit revocation, and an increase must still start from the allowance it
+ * was computed from (ALLOWANCE_CHANGED otherwise).
  */
 async function verifyPreparedCall(
   client: PublicClient,
@@ -317,6 +318,14 @@ async function verifyPreparedCall(
         observation,
       )) as bigint;
       if ((call.args[1] as bigint) < current) unsafeEngineApproval();
+      // Two increases prepared from the same allowance would otherwise overwrite each other.
+      if (call.sinAllowance !== undefined && call.sinAllowance.from !== current)
+        throw new AtpError(
+          'ALLOWANCE_CHANGED',
+          'The SIN allowance changed after this approval was prepared; prepare it again',
+          undefined,
+          { expected: call.sinAllowance.from, observed: current },
+        );
     }
   }
   return observation;

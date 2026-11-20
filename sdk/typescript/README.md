@@ -152,8 +152,8 @@ shared by all of the Seller's Atoms on that engine and is separate from each Ato
 which the election sets. `{ increaseBy }` adds to the allowance observed when the call is
 prepared, so authorizing a further Atom leaves earlier elections and the allowance they
 rely on unchanged. The shared allowance funds elected Atoms in settlement order until it
-is exhausted. Prepare and submit one approval at a time, because each is computed from the
-allowance observed when it was prepared.
+is exhausted. Confirm each approval before preparing the next, because each is computed
+from the allowance observed when it was prepared.
 
 `read.sinFee` returns `unsupported` for a verified 2.4 Atom. For 2.5 it returns the current
 rate, election, indicative quote, and company and ecosystem claim records at the same
@@ -171,7 +171,10 @@ engine's token allowance to zero. Within this SDK that is the only way to lower 
 SettlementEngine with `UNSAFE_APPROVAL`, and `simulate` and `write` refuse an engine
 approval that does not follow from its recorded basis or would lower the current
 allowance without `revoke`. The SDK cannot stop the Seller from calling the SIN token
-directly. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
+directly. An increase is computed from the allowance at the block it was prepared at,
+so confirm each increase before preparing the next: `simulate` and `write` refuse an
+increase whose starting allowance has changed with `ALLOWANCE_CHANGED`, and preparing
+it again resolves that. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
 amount and recipient. Anyone can submit the claim to pay the snapshotted recipient.
 
 ## Admission rules added at ba2491a (BH-01, BH-02, BH-03)

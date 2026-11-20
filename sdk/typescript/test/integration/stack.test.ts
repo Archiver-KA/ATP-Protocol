@@ -375,6 +375,46 @@ it('a further elected Atom keeps the shared SIN allowance funding the earlier on
   expect(await allowance()).toBe(0n);
 });
 
+it('refuses a SIN allowance increase prepared before an earlier one confirmed', async () => {
+  const token = await stablecoin(f);
+  const seller = accounts[2]!.address;
+  const atp = createAtpClient({ publicClient: pc, deployment: f.d });
+  const terms = { intent: { settlementToken: token } };
+  const first = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId: await activate(f, terms) };
+  const second = { ...first, atomId: await activate(f, terms) };
+  const engine = getAddress(f.addr.SettlementEngine);
+  const allowance = () =>
+    pc.readContract({
+      address: f.addr.SIN,
+      abi: abis.SIN,
+      functionName: 'allowance',
+      args: [seller, f.addr.SettlementEngine],
+    });
+  // Both increases are prepared from the same observed allowance, before either is mined.
+  const early = await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 263n });
+  const late = await atp.prepare.sinFeeApproval(second, seller, { increaseBy: 263n });
+  expect(early.sinAllowance).toEqual({ from: 0n, increaseBy: 263n });
+  expect(late.args).toEqual([engine, 263n]);
+  await execute(f, early, wallets[2]);
+  expect(await allowance()).toBe(263n);
+  // Submitting the stale one would overwrite 263 with 263 instead of reaching 526.
+  await expect(execute(f, late, wallets[2])).rejects.toMatchObject({
+    code: 'ALLOWANCE_CHANGED',
+    details: { expected: 0n, observed: 263n },
+  });
+  expect(await allowance()).toBe(263n);
+  // Preparing it again starts from the confirmed allowance.
+  const retried = await atp.prepare.sinFeeApproval(second, seller, { increaseBy: 263n });
+  expect(retried.args).toEqual([engine, 526n]);
+  await execute(f, retried, wallets[2]);
+  expect(await allowance()).toBe(526n);
+  // A revocation does not depend on the allowance it was prepared from.
+  const revoke = await atp.prepare.sinFeeApproval(first, seller, { revoke: true });
+  await execute(f, await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n }), wallets[2]);
+  await execute(f, revoke, wallets[2]);
+  expect(await allowance()).toBe(0n);
+});
+
 it('handles optional rate and publisher readback independently and propagates RPC failures', async () => {
   const token = await stablecoin(f);
   const atomId = await activate(f, { intent: { settlementToken: token } });

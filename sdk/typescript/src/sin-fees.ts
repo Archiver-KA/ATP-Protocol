@@ -197,6 +197,11 @@ export async function prepareSinFeeElection(
  * spender, and simulate and write refuse an engine approval that does not follow from its
  * recorded basis or that would lower the current allowance without `revoke` (UNSAFE_APPROVAL).
  * The SDK cannot stop the Seller from calling the SIN token directly.
+ *
+ * An increase is computed from the allowance at the block it was prepared at. Confirm it before
+ * preparing the next one: simulate and write refuse an increase whose starting allowance has
+ * changed since (ALLOWANCE_CHANGED, retryable by preparing it again), so a second increase
+ * prepared from the same starting value cannot overwrite the first.
  */
 export type SinAllowanceChange =
   | { readonly increaseBy: bigint; readonly revoke?: never }
@@ -205,8 +210,8 @@ export type SinAllowanceChange =
 /**
  * Prepares the Seller's SIN approval of the Atom's snapshotted engine. The new total is the
  * observed allowance plus `increaseBy` (saturating at the maximum), or zero for `revoke`.
- * Prepare and submit one approval at a time: each is computed from the allowance observed when
- * it was prepared.
+ * Confirm each approval before preparing the next: each is computed from the allowance observed
+ * when it was prepared.
  */
 export async function prepareSinFeeApproval(
   client: PublicClient,
