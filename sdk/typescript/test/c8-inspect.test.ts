@@ -42,10 +42,12 @@ const deployment = {
   deploymentBlock: 1n,
 };
 /** The same modules recorded as a 2.5.0 deployment, whose id uses the ATP_CONFIG_ID_V2_5 label. */
+const SIN = a(32);
 const deployment25 = {
   ...deployment,
   configId: configId(97n, a(1), config, '2.5.0'),
   protocolVersion: '2.5.0' as const,
+  modules: { ...modules, SIN: { address: SIN, runtimeHash: HASH } },
 };
 const blockHash = ('0x' + 'ab'.repeat(32)) as any;
 
@@ -59,6 +61,8 @@ type World = {
   stored?: typeof config;
   /** The registry reverts for the pinned id, as it does for an id it does not hold. */
   unknownConfig?: boolean;
+  /** What the fee policy reports as its SIN token. */
+  sinToken?: string;
 };
 function mock(world: World = {}) {
   const calls: any[] = [];
@@ -74,16 +78,23 @@ function mock(world: World = {}) {
       if (world.broken) throw new Error('provider down');
       if (arg.method === 'eth_getCode') return world.code?.[arg.params[0]] ?? CODE;
       const to = arg.params[0].to;
-      const abi = to === a(1) ? abis.AtomCore : abis.ProtocolConfigRegistry;
+      const abi =
+        to === a(1)
+          ? abis.AtomCore
+          : to === a(5)
+            ? abis.SettlementFeePolicy
+            : abis.ProtocolConfigRegistry;
       const decoded = decodeFunctionData({ abi, data: arg.params[0].data }) as any;
       const result =
-        decoded.functionName === 'protocolVersion'
-          ? (world.version ?? '2.4.0')
-          : decoded.functionName === 'configRegistry'
-            ? (world.backlink ?? a(2))
-            : decoded.functionName === 'getConfig'
-              ? (world.stored ?? config)
-              : undefined;
+        decoded.functionName === 'sinToken'
+          ? (world.sinToken ?? SIN)
+          : decoded.functionName === 'protocolVersion'
+            ? (world.version ?? '2.4.0')
+            : decoded.functionName === 'configRegistry'
+              ? (world.backlink ?? a(2))
+              : decoded.functionName === 'getConfig'
+                ? (world.stored ?? config)
+                : undefined;
       if (decoded.functionName === 'getConfig' && world.unknownConfig)
         throw Object.assign(new Error('execution reverted'), {
           code: 3,
@@ -282,6 +293,52 @@ it('C8 checks a 2.5.0 deployment under its own configuration id label', async ()
   expect((await verifyDeployment(mock().rpc, deployment)).protocolVersion).toBe('2.4.0');
 });
 
+it('C8 binds a 2.5.0 fee policy to the pinned SIN token and runtime', async () => {
+  const sinRow = (r: any) => row(r, 'sinBinding', 'SIN');
+  const ok = await inspectDeployment(mock({ version: '2.5.0' }).rpc, deployment25);
+  expect(sinRow(ok)).toMatchObject({ status: 'match', expected: SIN, observed: SIN });
+  expect(row(ok, 'runtime', 'SIN')).toMatchObject({ status: 'match', expected: HASH });
+
+  // The fee policy names another token.
+  const other = { version: '2.5.0', sinToken: a(33) };
+  const wrongAddress = await inspectDeployment(mock(other).rpc, deployment25);
+  expect(wrongAddress.ok).toBe(false);
+  expect(sinRow(wrongAddress)).toMatchObject({ status: 'mismatch', observed: a(33) });
+  expect(wrongAddress.checks.filter((c) => c.status !== 'match')).toHaveLength(1);
+  expect(await verdict(other, deployment25)).toBe('SIN binding mismatch');
+
+  // The pinned SIN address carries other code.
+  const forged = { version: '2.5.0', code: { [SIN]: '0x6001' } };
+  const wrongRuntime = await inspectDeployment(mock(forged).rpc, deployment25);
+  expect(row(wrongRuntime, 'runtime', 'SIN')).toMatchObject({
+    status: 'mismatch',
+    observed: keccak256('0x6001'),
+  });
+  expect(sinRow(wrongRuntime).status).toBe('match');
+  expect(await verdict(forged, deployment25)).toBe('Runtime mismatch: SIN');
+
+  // Nothing is read from a fee policy that is not the pinned code.
+  const { rpc, calls } = mock({ version: '2.5.0', code: { [a(5)]: '0x6001' } });
+  const hiddenPolicy = await inspectDeployment(rpc, deployment25);
+  expect(sinRow(hiddenPolicy)).toMatchObject({ status: 'unchecked', observed: null });
+  expect(calls.some((c) => c.method === 'eth_call' && c.params[0].to === a(5))).toBe(false);
+
+  // A 2.5.0 record that pins no SIN cannot pass verification.
+  const unpinned = { ...deployment25, modules };
+  const missing = await inspectDeployment(mock({ version: '2.5.0' }).rpc, unpinned);
+  expect(sinRow(missing)).toMatchObject({ status: 'mismatch', expected: 'unpinned' });
+  expect(await verdict({ version: '2.5.0' }, unpinned)).toBe('SIN binding mismatch');
+
+  // A 2.4.0 record verifies exactly as before: no SIN row, and the policy is not asked.
+  const legacy = { ...deployment, modules: deployment25.modules };
+  const l = mock({ sinToken: a(33) });
+  const r24 = await inspectDeployment(l.rpc, legacy);
+  expect(r24.ok).toBe(true);
+  expect(sinRow(r24)).toBeUndefined();
+  expect(l.calls.some((c) => c.method === 'eth_call' && c.params[0].to === a(5))).toBe(false);
+  expect(await verdict({ sinToken: a(33) }, legacy)).toBeNull();
+});
+
 it('C8 a 2.5.0 deployment pinned as 2.4.0 is a version mismatch', async () => {
   const pinned = { ...deployment25, protocolVersion: '2.4.0' as const };
   const r = await inspectDeployment(mock({ version: '2.5.0' }).rpc, pinned);
@@ -361,6 +418,10 @@ it('C8 ok is true exactly when verification succeeds', async () => {
     [{ version: '2.5.0', unknownConfig: true }, deployment25],
     [{ version: '2.5.0', code: { [a(5)]: '0x6001' } }, deployment25],
     [{ version: '2.5.0', stored: { ...config, feePolicy: a(55) } }, deployment25],
+    [{ version: '2.5.0', sinToken: a(33) }, deployment25],
+    [{ version: '2.5.0', code: { [SIN]: '0x6001' } }, deployment25],
+    [{ version: '2.5.0' }, { ...deployment25, modules }],
+    [{ sinToken: a(33) }, { ...deployment, modules: deployment25.modules }],
   ];
   for (const [world, dep] of worlds) {
     const r = await inspectDeployment(mock(world).rpc, dep);

@@ -256,6 +256,25 @@ contract SettlementEngine is
         );
     }
 
+    /// @notice Collects the Seller's elected SIN fee for an ordinary stablecoin release, or
+    ///         reports that the release takes the 250 BPS stablecoin fee instead.
+    /// @dev Assumes the deployment's canonical SIN (src/token/SIN.sol): an ERC20 that moves
+    ///      exactly the requested amount, cannot be paused, has no blocklist and no transfer
+    ///      hooks. For that token, a collection that passes the checks below cannot fail.
+    ///
+    ///      Falls back (returns false; no SIN debit, no SIN claim) when there is no election, the
+    ///      election or the pair's rate has expired, the rate is absent, malformed or
+    ///      unrepresentable, the fee exceeds the cap, or the Seller's SIN balance or allowance
+    ///      for this engine is short. A fee that rounds to zero settles without touching SIN.
+    ///
+    ///      Rolls back the whole settlement when the collection itself fails: a reverting
+    ///      transferFrom (pause, blocklist) or an inexact payer debit or Vault receipt
+    ///      (fee-on-transfer, rebasing). A custody failure after the branch is selected must not
+    ///      settle (specification 10.2.1, INV-38). Such an Atom does not depend on the Seller to
+    ///      recover: it releases on the stablecoin fee once the election expires, once the
+    ///      pair's rate expires, or as soon as POLICY_ADMIN replaces or removes the pair's rate
+    ///      publisher, which deletes the rate. The Seller can also revoke the election or the
+    ///      allowance.
     function _payOptionalSinFee(
         bytes32 atomId,
         address seller,

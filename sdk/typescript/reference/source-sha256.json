@@ -288,7 +288,7 @@
   "src/resolution/ArbitrationCaseManager.sol": "020f5604d35b515a105f604cb167f1eaba9837a8739afd243fb6b0041889ad99",
   "src/resolution/ResolutionManager.sol": "a1989b280f613181da5c5ceff45ecd457013a09cfa9f67d9780dd2b1ca1f1b0d",
   "src/settlement/EscrowVault.sol": "7dc0987dba034937e84d46c753c6d3b0f152515ecc853eed7278adf3128c9af0",
-  "src/settlement/SettlementEngine.sol": "0f0ab85eabfc752917adae5c8205c294fcfc5bc1891d02121d44d0c2de9a77c6",
+  "src/settlement/SettlementEngine.sol": "bce911ed39af5b097c4d76897382b46ede60a727dc5f5ea0b572e651bef85a42",
   "src/settlement/SettlementFeePolicy.sol": "1542ceecad04184a0365b2d56b84f0beba0b91f55bf4020264029f17b549feee",
   "src/token/SIN.sol": "d9466cca0854c37f98fea964cded48439760e892a23854993b6fcdbe6f8a0b46",
   "src/types/ATPTypes.sol": "239c0e51b59f566c2ae90f69e71dddac97083ee69b45da5c7e1f78fbbae45376"
