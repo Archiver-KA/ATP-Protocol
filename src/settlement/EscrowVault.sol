@@ -7,6 +7,7 @@ import { SafeERC20 } from "openzeppelin-contracts/token/ERC20/utils/SafeERC20.so
 import { ReentrancyGuard } from "openzeppelin-contracts/utils/ReentrancyGuard.sol";
 
 import { IEscrowVault } from "../interfaces/IEscrowVault.sol";
+import { ISinSaleFeePayer } from "../interfaces/ISettlementEngine.sol";
 import { IProtocolModule } from "../interfaces/IProtocolModule.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
 
@@ -124,10 +125,36 @@ contract EscrowVault is AccessControl, ReentrancyGuard, IEscrowVault, IProtocolM
         if (amount == 0) revert ZeroAmount();
         if (_escrows[atomId].token != address(0)) revert EscrowAlreadyExists(atomId);
 
+        _collectExact(token, payer, amount, false);
+        _escrows[atomId] = EscrowView({
+            configId: configId,
+            settlementEngine: settlementEngine,
+            token: token,
+            rootBuyer: rootBuyer,
+            payer: payer,
+            refundBeneficiary: refundBeneficiary,
+            amount: amount,
+            settled: false
+        });
+        activeEscrowsForConfig[configId] += 1;
+
+        emit EscrowDeposited(
+            atomId, configId, token, settlementEngine, rootBuyer, payer, refundBeneficiary, amount
+        );
+    }
+
+    function _collectExact(address token, address payer, uint256 amount, bool sellerFunded)
+        private
+    {
         IERC20 settlementToken = IERC20(token);
         uint256 balanceBefore = settlementToken.balanceOf(address(this));
         uint256 payerBalanceBefore = settlementToken.balanceOf(payer);
-        settlementToken.safeTransferFrom(payer, address(this), amount);
+        if (sellerFunded) {
+            // The allowance belongs to the Atom's engine, even when this vault serves multiple configs.
+            ISinSaleFeePayer(msg.sender).transferSinSaleFee(payer, amount);
+        } else {
+            settlementToken.safeTransferFrom(payer, address(this), amount);
+        }
         uint256 balanceAfter = settlementToken.balanceOf(address(this));
         uint256 payerBalanceAfter = settlementToken.balanceOf(payer);
         uint256 received = balanceAfter >= balanceBefore ? balanceAfter - balanceBefore : 0;
@@ -141,21 +168,37 @@ contract EscrowVault is AccessControl, ReentrancyGuard, IEscrowVault, IProtocolM
             revert InsolventToken(token, balanceAfter, accountedAfter);
         }
 
-        _escrows[atomId] = EscrowView({
-            configId: configId,
-            settlementEngine: settlementEngine,
-            token: token,
-            rootBuyer: rootBuyer,
-            payer: payer,
-            refundBeneficiary: refundBeneficiary,
-            amount: amount,
-            settled: false
-        });
-        activeEscrowsForConfig[configId] += 1;
         totalAccounted[token] = accountedAfter;
+    }
 
-        emit EscrowDeposited(
-            atomId, configId, token, settlementEngine, rootBuyer, payer, refundBeneficiary, amount
+    /// @inheritdoc IEscrowVault
+    function collectSinSaleFee(
+        bytes32 atomId,
+        address seller,
+        address sinToken,
+        uint256 total,
+        address companyTreasury,
+        address ecosystemTreasury
+    ) external nonReentrant {
+        EscrowView storage escrow = _escrows[atomId];
+        if (escrow.settled) revert EscrowAlreadySettled(atomId);
+        if (msg.sender != escrow.settlementEngine) {
+            revert UnauthorizedSettlementEngine(escrow.settlementEngine, msg.sender);
+        }
+        _validateRecipient(companyTreasury, total / 2);
+        _validateRecipient(ecosystemTreasury, total - total / 2);
+        _collectExact(sinToken, seller, total, true);
+        uint256 companyFee = total / 2;
+        _createFeeClaim(
+            atomId, escrow.configId, sinToken, FeeKind.COMPANY, companyTreasury, companyFee
+        );
+        _createFeeClaim(
+            atomId,
+            escrow.configId,
+            sinToken,
+            FeeKind.ECOSYSTEM,
+            ecosystemTreasury,
+            total - companyFee
         );
     }
 
@@ -197,9 +240,25 @@ contract EscrowVault is AccessControl, ReentrancyGuard, IEscrowVault, IProtocolM
         activeEscrowsForConfig[escrow.configId] -= 1;
         // Unpaid fees remain fully accounted custody, independently of terminal Atom escrow.
         totalAccounted[escrow.token] -= buyerOut + sellerOut;
-        _createFeeClaim(atomId, escrow, FeeKind.COMPANY, companyTreasury, companyFee);
-        _createFeeClaim(atomId, escrow, FeeKind.ECOSYSTEM, ecosystemTreasury, ecosystemFee);
-        _createFeeClaim(atomId, escrow, FeeKind.DISPUTE, disputeFeeTreasury, heldDisputeFee);
+        _createFeeClaim(
+            atomId, escrow.configId, escrow.token, FeeKind.COMPANY, companyTreasury, companyFee
+        );
+        _createFeeClaim(
+            atomId,
+            escrow.configId,
+            escrow.token,
+            FeeKind.ECOSYSTEM,
+            ecosystemTreasury,
+            ecosystemFee
+        );
+        _createFeeClaim(
+            atomId,
+            escrow.configId,
+            escrow.token,
+            FeeKind.DISPUTE,
+            disputeFeeTreasury,
+            heldDisputeFee
+        );
 
         _transferExactIfNonZero(settlementToken, buyerRecipient, buyerOut);
         _transferExactIfNonZero(settlementToken, sellerRecipient, sellerOut);
@@ -282,23 +341,20 @@ contract EscrowVault is AccessControl, ReentrancyGuard, IEscrowVault, IProtocolM
 
     function _createFeeClaim(
         bytes32 atomId,
-        EscrowView storage escrow,
+        bytes32 configId,
+        address token,
         FeeKind kind,
         address recipient,
         uint256 amount
     ) private {
         if (amount == 0) return;
         _feeClaims[atomId][kind] = FeeClaimView({
-            configId: escrow.configId,
-            token: escrow.token,
-            recipient: recipient,
-            amount: amount,
-            claimed: false
+            configId: configId, token: token, recipient: recipient, amount: amount, claimed: false
         });
-        activeFeeClaimsForConfig[escrow.configId] += 1;
-        totalFeeClaims[escrow.token] += amount;
-        feeClaimsForRecipient[escrow.configId][escrow.token][recipient] += amount;
-        emit FeeClaimCreated(atomId, escrow.configId, escrow.token, kind, recipient, amount);
+        activeFeeClaimsForConfig[configId] += 1;
+        totalFeeClaims[token] += amount;
+        feeClaimsForRecipient[configId][token][recipient] += amount;
+        emit FeeClaimCreated(atomId, configId, token, kind, recipient, amount);
     }
 
     function _transferExactIfNonZero(IERC20 token, address recipient, uint256 amount) private {

@@ -1,16 +1,40 @@
 # ATP Protocol
 
 ATP is the Sinera Commercial Atomic Execution Model implementation. The current
-candidate uses protocol version `2.4.0` and EIP-712 domain version `2.4.0`.
+candidate uses protocol version `2.5.0` and EIP-712 wire version `2.4.0`.
+The new deployment uses `ATP_CONFIG_ID_V2_5` and fresh verifying contract
+addresses. Signed payloads remain bound to their exact deployment.
 
 The Solidity contracts cover atomic transaction lifecycles, intent validation,
 asset reservation, escrow, settlement, delegated execution, arbitration, receipts,
 and metadata commitments.
 
+## Seller-paid SIN on ordinary stablecoin release
+
+The Buyer deposits the full gross amount in an eligible USDT or USDC contract.
+The policy administrator configures a rate publisher for each reviewed stablecoin
+address. The publisher sets a positive SIN-per-stablecoin ratio in token base
+units and an expiry. The Seller root may call `setSinFeeElection` on the Atom's
+SettlementEngine to set a SIN cap and expiry, and may approve that Engine to
+spend SIN. Setting the election does not transfer or lock SIN. The approval is
+one allowance shared by all of the Seller's Atoms on that Engine and is separate
+from each Atom's cap: authorizing a further Atom adds to it rather than replacing
+it, and the allowance funds elected Atoms until it is exhausted.
+
+The normal confirmation and timeout paths attempt the 150 BPS-equivalent fee
+in SIN when the election and rate are usable. Successful collection pays the
+Seller all stablecoin escrow and funds fixed-recipient company and ecosystem
+claims in SIN. An unusable election, rate or funding selects the 250 BPS
+stablecoin fee. A custody or exact-delta failure reverts the settlement.
+Disputes charge only their existing escrow-token fee.
+Read the actual token and amount from fee claims and SIN settlement events.
+
+See the [ATP 2.5.0 candidate integration summary](https://github.com/Archiver-KA/ATP-Protocol-Docs/blob/eba4587cf0a0f23adefff6bb39f245044db2ed4b/docs/ATP_V25_STABLECOIN_SIN_FEE_CANDIDATE.md).
+
 ## Build and test
 
 The candidate TypeScript SDK lives in [sdk/typescript](sdk/typescript/README.md).
-It provides typed ATP 2.4 ABI/hash/signing helpers, verified reads and explicit
+It provides typed ATP ABI/hash/signing helpers, verified reads and explicit
 transaction preparation, simulation and readback. See its README for the
 red/green checkpoint evidence, local Anvil journeys and package verification.
 SDK checks do not change protocol release gates or authorize production use.
@@ -95,6 +119,12 @@ read-only JSON-RPC evidence. It uses the Python standard library and Foundry
 ```sh
 python scripts/offchain/build_atp_metadata.py --help
 ```
+
+For a seller-funded SIN release, the builder reconciles the engine's
+`SinSaleFeePaid` event with the vault claims. Metadata schema 3 records the
+separate SIN amounts in `coreVerified.settlement.sellerPaidSin`; the
+existing `settlement.amounts` stay denominated in the escrow token. Other
+settlements retain schema 2 and their original deterministic encoding.
 
 ## Deployment
 

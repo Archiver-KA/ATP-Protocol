@@ -43,8 +43,8 @@ README điều hướng và .gitignore để nhận SDK/CI; còn lại là file 
 | Foundry default                                            | 367/367 PASS, không skip                                                        | evidence/protocol-default.log            |
 | Foundry ci profile                                         | 367/367 PASS, không skip; 5.000 fuzz, 1.000 invariant run/depth 500 theo config | evidence/protocol-ci.log                 |
 | Python metadata                                            | 21/21 PASS                                                                      | evidence/python-final.log                |
-| Package                                                    | tarball cài/import được trong consumer sạch; browser bundle PASS                | evidence/package-check.json              |
-| Acceptance replay                                          | C0–C7: tắt feature thì đỏ, code hiện tại thì xanh                               | evidence/replay/manifest.json            |
+| Package                                                    | tarball cài/import được trong consumer sạch; browser bundle PASS                | chạy lại: npm run check:package          |
+| Acceptance replay                                          | C0–C7: tắt feature thì đỏ, code hiện tại thì xanh                               | chạy lại: npm run test:replay            |
 | Protocol formatting                                        | exit 0                                                                          | evidence/protocol-format.log             |
 | Protocol high-severity lint                                | exit 0, một warning sẵn có trong test receipt                                   | evidence/protocol-lint-high.log          |
 

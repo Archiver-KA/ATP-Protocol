@@ -1,13 +1,9 @@
 # ATP TypeScript SDK
 
-Typed consumer SDK for ATP Protocol **2.4.0**, with explicit preparation,
-simulation, wallet submission and readback.
-Source: Archiver-KA/ATP-Protocol@8782011.
-Normative docs: Archiver-KA/ATP-Protocol-Docs@96103c0.
-
-The authoritative protocol verdict remains
-**LOCAL_CHECKS_PASS / PRODUCTION_PROMOTION_BLOCKED**.
-This package does not change release gates, wallet authority or production approval.
+Typed consumer SDK for ATP Protocol **2.4.0** and the **2.5.0** candidate, with explicit
+preparation, simulation, wallet submission and readback.
+The package records the candidate Solidity commit and the signed schema reference in `provenance.json`.
+The release status is **IMPLEMENTATION_CANDIDATE / PRODUCTION_PROMOTION_BLOCKED**.
 
 ## Development and verification
 
@@ -25,7 +21,7 @@ From the implementation repository:
     npm run test:integration
     npm run check:package
 
-The integration command compiles the test-only ERC-1271 wallet and starts an
+The integration command compiles the test-only wallet and tokens and starts an
 isolated Anvil on a free local port, then shuts it down. Set ATP_SOLC or
 ATP_ANVIL_BIN only when those executables are not discoverable. It refuses
 remote RPC URLs. All production modules are real repository artifacts.
@@ -47,6 +43,11 @@ deployment block and every required module's address plus Keccak-256 of its
 **complete actual deployed runtime bytes**. Core and registry are required.
 Historical Atoms retain their original chain/Core/config binding; config
 activation is prospective.
+
+`read.verify()` reports the Core's verified `protocolVersion`. A deployment can declare
+its expected version, which the SDK checks against the Core. For 2.5 config IDs, call
+`configId(chainId, core, modules, PROTOCOL_VERSION)`. The three-argument call keeps the
+2.4 config domain. EIP-712 typed data for both versions uses `SIGNING_VERSION`, set to `2.4.0`.
 
 The provenance file records source/compiler/ABI and template bytecode digests.
 Template runtimes contain unresolved immutable slots and **cannot** serve as
@@ -110,14 +111,79 @@ only available Core facts; private deadlines/policy history are explicitly
 unavailable. It never derives ATP state from Orders, metadata or the UI clock.
 
 read.verify() gates a read or a write: it throws on the first binding that does not
-match the pinned deployment. read.inspect() makes the same comparisons through the
-same code and returns all of them instead of throwing: one check per module runtime
+match the pinned deployment. It compares every module's runtime first and throws the
+first mismatch, in the record's order, before it reads anything from a contract.
+read.inspect() makes the same comparisons through the same code and returns all of
+them instead of throwing: one check per module runtime
 hash, the protocol version, the registry link, the configuration id, and one per
 module the configuration binds, each with what was expected, what was observed and
 whether it matched. A check is `unchecked` when a comparison it depends on did not
 match, so nothing read from a contract that is not the pinned code is reported as a
 fact. `ok` is true exactly when read.verify() succeeds for the same observation. Use
 it to show which binding differs; it is not a substitute for read.verify().
+The protocol version must be 2.4.0 or 2.5.0, and exactly the record's
+`protocolVersion` when it pins one. The configuration id is hashed under the domain
+label of the reported version, so it is `unchecked` when AtomCore reports any other
+version. read.verify() returns the verified `protocolVersion`; read.inspect() reports
+the version AtomCore gave whenever it is a supported one. A 2.5.0 deployment record must
+also pin `SettlementEngine`, `SettlementFeePolicy` and `SIN`. The `engineFeePolicy`
+check confirms that the pinned engine, which collects the SIN fee through its own
+immutable fee policy, names the configured fee policy. The `sinBinding` check confirms
+that this policy names the pinned SIN token; a policy whose `sinToken()` reverts is a
+mismatch with nothing observed. The SIN code is checked by its `runtime` row like any
+other module. A 2.4.0 record is verified exactly as before. The deployment record is the
+root of trust here: the SDK compares the SIN code with the pinned runtime hash, not with a
+canonical SIN template. Confirming that the pinned token is the canonical SIN asset is a
+deployment readback obligation of the specification, outside the SDK.
+
+## Optional SIN fee on stablecoin sales
+
+In 2.5, the root Seller can elect to pay an ordinary stablecoin sale fee in SIN. The fee
+uses a 150 basis point stablecoin basis, rounded down. The rate converts that basis to
+SIN base units, rounded up. Manual confirmation and ordinary active timeout use SIN when
+the election and rate are live, the amount is within the cap, and the Seller has sufficient
+SIN and allowance. The Seller then receives the full stablecoin principal. Otherwise the
+ordinary fee is deducted from that principal at 250 basis points. Pending expiry refunds
+the principal in full. Disputed settlements use their dispute fee rules.
+
+    const fee = await atp.read.sinFee(locator);
+    if (fee.status === 'available' && fee.canElect && fee.quote) {
+      const cap = fee.quote.amount;
+      // Adds this Atom's cap to the Seller's shared allowance; it never lowers it.
+      const approval = await atp.prepare.sinFeeApproval(locator, rootSeller, { increaseBy: cap });
+      const election = await atp.prepare.sinFeeElection(locator, rootSeller, cap, expiresAt);
+      // Simulate and submit each call separately with the root Seller's wallet.
+    }
+
+The SIN allowance is one ERC20 allowance from the Seller to the SettlementEngine. It is
+shared by all of the Seller's Atoms on that engine and is separate from each Atom's cap,
+which the election sets. `{ increaseBy }` adds to the allowance observed when the call is
+prepared, so authorizing a further Atom leaves earlier elections and the allowance they
+rely on unchanged. The shared allowance funds elected Atoms in settlement order until it
+is exhausted. Confirm each approval before preparing the next, because each is computed
+from the allowance observed when it was prepared.
+
+`read.sinFee` returns `unsupported` for a verified 2.4 Atom. For 2.5 it returns the current
+rate, election, indicative quote, and company and ecosystem claim records at the same
+canonical block. If the fee policy omits the optional rate getter or returns malformed
+data, the rate and quote are unavailable. The rate's `publisher` is `undefined` when no
+publisher is appointed for the pair, when the getter is absent, or when its word is not a
+canonical address. `quoteSinSaleFee` computes the conversion from raw bigint base units.
+The quote reflects the observed rate. Election, funding and allowance are checked on-chain
+at finalization. The `SIN` runtime binding is required to prepare an approval. The spender is
+the Atom's snapshotted SettlementEngine, including after another config activates.
+
+Use cap and expiry `0n, 0n` to clear an open election. Use `{ revoke: true }` to set the
+engine's token allowance to zero. Within this SDK that is the only way to lower it:
+`prepare.approval` accepts only the pinned Vault as spender and refuses the
+SettlementEngine with `UNSAFE_APPROVAL`, and `simulate` and `write` refuse an engine
+approval that does not follow from its recorded basis or would lower the current
+allowance without `revoke`. The SDK cannot stop the Seller from calling the SIN token
+directly. An increase is computed from the allowance at the block it was prepared at,
+so confirm each increase before preparing the next: `simulate` and `write` refuse an
+increase whose starting allowance has changed with `ALLOWANCE_CHANGED`, and preparing
+it again resolves that. After settlement, `atp.prepare.feeClaim` reports the actual claim token,
+amount and recipient. Anyone can submit the claim to pay the snapshotted recipient.
 
 ## Admission rules added at ba2491a (BH-01, BH-02, BH-03)
 

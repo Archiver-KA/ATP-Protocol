@@ -1,11 +1,25 @@
 import { beforeAll, beforeEach, expect, it } from 'vitest';
-import { hashTypedData, keccak256, zeroAddress, zeroHash } from 'viem';
+import {
+  encodeAbiParameters,
+  encodeFunctionData,
+  getAddress,
+  hashTypedData,
+  keccak256,
+  toFunctionSelector,
+  zeroAddress,
+  zeroHash,
+} from 'viem';
+import type { Hex } from 'viem';
 import { abis } from '../../src/generated.js';
+import { createAtpClient } from '../../src/client.js';
+import { FeeKind, FinalizationRoute } from '../../src/constants.js';
 import {
   hashStruct,
   atomId,
   assetId,
   configId,
+  PROTOCOL_VERSION,
+  SIGNING_VERSION,
   executorSalt,
   predictExecutor,
   sessionId,
@@ -46,6 +60,8 @@ import {
   tx,
   deploy,
   setup,
+  stablecoin,
+  stablecoinAbi,
   execute,
   input,
   create,
@@ -110,6 +126,7 @@ it('C1 Solidity oracle agrees on hashes, IDs, config and complete intent digest'
     args: [f.addr.AtomCore, data.intent],
   });
   const prepared = await prepareCreation(pc, f.d, data, accounts[1]!.address);
+  expect(prepared.typedData.domain.version).toBe(SIGNING_VERSION);
   expect(hashTypedData(prepared.typedData)).toBe(digest);
   expect(prepared.predictedAtomId).toBe(
     await pc.readContract({
@@ -119,7 +136,335 @@ it('C1 Solidity oracle agrees on hashes, IDs, config and complete intent digest'
       args: [f.addr.AtomCore, accounts[1]!.address, data.intent.intentSalt],
     }),
   );
-  expect(configId(31337n, f.addr.AtomCore, f.cfg)).toBe(f.d.configId);
+  expect(configId(31337n, f.addr.AtomCore, f.cfg, PROTOCOL_VERSION)).toBe(f.d.configId);
+});
+
+it.each(['manual', 'timeout'] as const)(
+  'pays elected SIN or the stablecoin fallback on %s completion',
+  async (completion) => {
+    const token = await stablecoin(f);
+    const seller = accounts[2]!.address;
+    const keeper = accounts[6]!.address;
+    const atp = createAtpClient({ publicClient: pc, deployment: f.d });
+    const live = { blockTag: 'latest' } as const;
+    const terms = { intent: { settlementToken: token } };
+    const fundedId = await activate(f, terms);
+    const fallbackId = await activate(f, terms);
+    const funded = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId: fundedId };
+    const fallback = { ...funded, atomId: fallbackId };
+    const expires = (await pc.getBlock()).timestamp + 7200n;
+    await tx(f.addr.SettlementFeePolicy, abis.SettlementFeePolicy, 'setSinRatePublisher', [
+      token,
+      keeper,
+    ]);
+    await tx(
+      f.addr.SettlementFeePolicy,
+      abis.SettlementFeePolicy,
+      'publishSinRate',
+      [token, 7n, 4n, expires],
+      wallets[6],
+    );
+    await tx(f.addr.SIN, abis.SIN, 'transfer', [seller, 263n], wallets[1]);
+
+    const offer = await atp.read.sinFee(funded, live);
+    if (offer.status !== 'available') throw new Error('Expected ATP 2.5 SIN support');
+    expect(offer).toMatchObject({
+      eligible: true,
+      canElect: true,
+      settlementToken: getAddress(token),
+      sinToken: getAddress(f.addr.SIN),
+      spender: getAddress(f.addr.SettlementEngine),
+      quote: { stableBasis: 150n, amount: 263n, companyFee: 131n, ecosystemFee: 132n },
+    });
+    await expect(atp.prepare.sinFeeElection(funded, keeper, 263n, expires)).rejects.toThrow(
+      /root seller/,
+    );
+    const approval = await atp.prepare.sinFeeApproval(funded, seller, { increaseBy: 263n });
+    expect(approval).toMatchObject({
+      to: getAddress(f.addr.SIN),
+      args: [getAddress(f.addr.SettlementEngine), 263n],
+    });
+    await execute(f, approval, wallets[2]);
+    for (const locator of [funded, fallback]) {
+      const election = await atp.prepare.sinFeeElection(locator, seller, 263n, expires);
+      await execute(f, election, wallets[2]);
+      expect(await atp.read.sinFee(locator, live)).toMatchObject({
+        election: { maxSinFee: 263n, validUntil: expires },
+      });
+    }
+
+    if (completion === 'timeout') await warp((await pc.getBlock()).timestamp + 3600n);
+    for (const [locator, usedSin] of [
+      [funded, true],
+      [fallback, false],
+    ] as const) {
+      const result =
+        completion === 'manual'
+          ? await execute(
+              f,
+              atp.prepare.call(
+                'AtomCore',
+                'confirmCompletion',
+                [locator.atomId],
+                accounts[1]!.address,
+              ),
+            )
+          : await execute(
+              f,
+              atp.prepare.call('TimeExecutor', 'execute', [locator.atomId], keeper),
+              wallets[6],
+            );
+      expect(result.events.map((event) => event.eventName)).toContain(
+        usedSin ? 'SinSaleFeePaid' : 'SinSaleFeeFallback',
+      );
+      const company = usedSin ? 131n : 125n;
+      const ecosystem = usedSin ? 132n : 125n;
+      const feeToken = getAddress(usedSin ? f.addr.SIN : token);
+      const observed = await atp.read.sinFee(locator, live);
+      expect(observed).toMatchObject({
+        canElect: false,
+        atom: {
+          receipt: {
+            route:
+              completion === 'manual'
+                ? FinalizationRoute.BUYER_COMPLETION_ROOT
+                : FinalizationRoute.ACTIVE_TIMEOUT,
+          },
+        },
+        ordinaryClaims: {
+          company: {
+            token: feeToken,
+            amount: company,
+            recipient: accounts[7]!.address,
+            claimed: false,
+          },
+          ecosystem: {
+            token: feeToken,
+            amount: ecosystem,
+            recipient: accounts[8]!.address,
+            claimed: false,
+          },
+        },
+      });
+      const claim = await atp.prepare.feeClaim(locator, FeeKind.COMPANY, keeper);
+      expect(claim.claim).toMatchObject({ token: feeToken, amount: company });
+      await execute(f, claim.call, wallets[6]);
+      expect(await atp.read.sinFee(locator, live)).toMatchObject({
+        ordinaryClaims: { company: { claimed: true }, ecosystem: { claimed: false } },
+      });
+    }
+    expect(
+      await pc.readContract({
+        address: token,
+        abi: stablecoinAbi,
+        functionName: 'balanceOf',
+        args: [seller],
+      }),
+    ).toBe(19752n);
+  },
+);
+
+it('a further elected Atom keeps the shared SIN allowance funding the earlier one', async () => {
+  const token = await stablecoin(f);
+  const seller = accounts[2]!.address;
+  const keeper = accounts[6]!.address;
+  const atp = createAtpClient({ publicClient: pc, deployment: f.d });
+  const live = { blockTag: 'latest' } as const;
+  const terms = { intent: { settlementToken: token } };
+  const first = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId: await activate(f, terms) };
+  const second = { ...first, atomId: await activate(f, terms) };
+  const expires = (await pc.getBlock()).timestamp + 7200n;
+  await tx(f.addr.SettlementFeePolicy, abis.SettlementFeePolicy, 'setSinRatePublisher', [
+    token,
+    keeper,
+  ]);
+  await tx(
+    f.addr.SettlementFeePolicy,
+    abis.SettlementFeePolicy,
+    'publishSinRate',
+    [token, 7n, 4n, expires],
+    wallets[6],
+  );
+  // The Seller holds enough SIN for both Atoms' fees.
+  await tx(f.addr.SIN, abis.SIN, 'transfer', [seller, 2n * 263n], wallets[1]);
+  const allowance = () =>
+    pc.readContract({
+      address: f.addr.SIN,
+      abi: abis.SIN,
+      functionName: 'allowance',
+      args: [seller, f.addr.SettlementEngine],
+    });
+
+  // The README flow, once per Atom: approve this Atom's quoted fee, then elect it.
+  for (const locator of [first, second]) {
+    const fee = await atp.read.sinFee(locator, live);
+    if (fee.status !== 'available' || !fee.quote) throw new Error('Expected a live SIN quote');
+    const cap = fee.quote.amount;
+    expect(cap).toBe(263n);
+    const approval = await atp.prepare.sinFeeApproval(locator, seller, { increaseBy: cap });
+    await execute(f, approval, wallets[2]);
+    await execute(f, await atp.prepare.sinFeeElection(locator, seller, cap, expires), wallets[2]);
+  }
+  // Electing the second Atom left the first Atom's authority in place.
+  expect(await allowance()).toBe(2n * 263n);
+  // Only an explicit revoke lowers the shared allowance; a bare amount is refused.
+  expect((await atp.prepare.sinFeeApproval(first, seller, { revoke: true })).args).toEqual([
+    getAddress(f.addr.SettlementEngine),
+    0n,
+  ]);
+  await expect(atp.prepare.sinFeeApproval(first, seller, 263n as any)).rejects.toThrow(
+    /increaseBy/,
+  );
+  await expect(atp.prepare.sinFeeApproval(first, seller, { increaseBy: 0n })).rejects.toThrow(
+    /positive/,
+  );
+  await expect(
+    atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n, revoke: true } as any),
+  ).rejects.toThrow(/increaseBy/);
+
+  // No generic or hand-built approval can lower the shared 526 to one Atom's 263.
+  const engine = getAddress(f.addr.SettlementEngine);
+  const codeOf = async (run: () => unknown) => {
+    try {
+      await run();
+      return null;
+    } catch (error: any) {
+      return error.code ?? error.message;
+    }
+  };
+  expect(await codeOf(() => atp.prepare.approval(f.addr.SIN, engine, 263n, seller))).toBe(
+    'UNSAFE_APPROVAL',
+  );
+  const lower = (call: any, basis?: unknown) => {
+    const { sinAllowance: _basis, ...bare } = call;
+    return {
+      ...bare,
+      ...(basis === undefined ? {} : { sinAllowance: basis }),
+      args: [engine, 263n],
+      data: encodeFunctionData({ abi: abis.SIN, functionName: 'approve', args: [engine, 263n] }),
+    };
+  };
+  const legit = await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n });
+  expect(legit.args).toEqual([engine, 527n]);
+  for (const forged of [
+    lower(legit),
+    lower(legit, legit.sinAllowance),
+    lower(legit, { from: 0n, increaseBy: 263n }),
+  ])
+    expect(await codeOf(() => simulate(pc, f.d, forged as any))).toBe('UNSAFE_APPROVAL');
+  expect(await allowance()).toBe(2n * 263n);
+  // The generic path still prepares and simulates the exact Vault approval.
+  const vaultApproval = atp.prepare.approval(token, f.addr.EscrowVault, 1n, accounts[1]!.address);
+  expect((await simulate(pc, f.d, vaultApproval)).call.args).toEqual([f.addr.EscrowVault, 1n]);
+
+  for (const locator of [first, second]) {
+    const result = await execute(
+      f,
+      atp.prepare.call('AtomCore', 'confirmCompletion', [locator.atomId], accounts[1]!.address),
+    );
+    const names = result.events.map((event) => event.eventName);
+    expect(names).toContain('SinSaleFeePaid');
+    expect(names).not.toContain('SinSaleFeeFallback');
+  }
+  expect(
+    await pc.readContract({
+      address: f.addr.SIN,
+      abi: abis.SIN,
+      functionName: 'balanceOf',
+      args: [seller],
+    }),
+  ).toBe(0n);
+  expect(await allowance()).toBe(0n);
+});
+
+it('refuses a SIN allowance increase prepared before an earlier one confirmed', async () => {
+  const token = await stablecoin(f);
+  const seller = accounts[2]!.address;
+  const atp = createAtpClient({ publicClient: pc, deployment: f.d });
+  const terms = { intent: { settlementToken: token } };
+  const first = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId: await activate(f, terms) };
+  const second = { ...first, atomId: await activate(f, terms) };
+  const engine = getAddress(f.addr.SettlementEngine);
+  const allowance = () =>
+    pc.readContract({
+      address: f.addr.SIN,
+      abi: abis.SIN,
+      functionName: 'allowance',
+      args: [seller, f.addr.SettlementEngine],
+    });
+  // Both increases are prepared from the same observed allowance, before either is mined.
+  const early = await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 263n });
+  const late = await atp.prepare.sinFeeApproval(second, seller, { increaseBy: 263n });
+  expect(early.sinAllowance).toEqual({ from: 0n, increaseBy: 263n });
+  expect(late.args).toEqual([engine, 263n]);
+  await execute(f, early, wallets[2]);
+  expect(await allowance()).toBe(263n);
+  // Submitting the stale one would overwrite 263 with 263 instead of reaching 526.
+  await expect(execute(f, late, wallets[2])).rejects.toMatchObject({
+    code: 'ALLOWANCE_CHANGED',
+    details: { expected: 0n, observed: 263n },
+  });
+  expect(await allowance()).toBe(263n);
+  // Preparing it again starts from the confirmed allowance.
+  const retried = await atp.prepare.sinFeeApproval(second, seller, { increaseBy: 263n });
+  expect(retried.args).toEqual([engine, 526n]);
+  await execute(f, retried, wallets[2]);
+  expect(await allowance()).toBe(526n);
+  // A revocation does not depend on the allowance it was prepared from.
+  const revoke = await atp.prepare.sinFeeApproval(first, seller, { revoke: true });
+  await execute(f, await atp.prepare.sinFeeApproval(first, seller, { increaseBy: 1n }), wallets[2]);
+  await execute(f, revoke, wallets[2]);
+  expect(await allowance()).toBe(0n);
+});
+
+it('handles optional rate and publisher readback independently and propagates RPC failures', async () => {
+  const token = await stablecoin(f);
+  const atomId = await activate(f, { intent: { settlementToken: token } });
+  const locator = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId };
+  const seller = accounts[2]!.address;
+  const expiry = (await pc.getBlock()).timestamp + 7200n;
+  const rateSelector = toFunctionSelector('sinRates(address)');
+  const publisherSelector = toFunctionSelector('sinRatePublisher(address)');
+  const words = [{ type: 'uint256' }, { type: 'uint256' }, { type: 'uint256' }] as const;
+  let rateReadback: Hex | Error = encodeAbiParameters(words, [7n, 4n, expiry]);
+  const wrapped = {
+    ...pc,
+    request: (async (request: { method: string; params?: readonly [{ data?: Hex }] }) => {
+      const selector = request.method === 'eth_call' && request.params?.[0]?.data?.slice(0, 10);
+      if (selector === publisherSelector) throw new Error('execution reverted');
+      if (selector === rateSelector) {
+        if (rateReadback instanceof Error) throw rateReadback;
+        return rateReadback;
+      }
+      return pc.request(request as Parameters<typeof pc.request>[0]);
+    }) as typeof pc.request,
+  };
+  const atp = createAtpClient({ publicClient: wrapped, deployment: f.d });
+  const live = { blockTag: 'latest' } as const;
+  expect(await atp.read.sinFee(locator, live)).toMatchObject({
+    rate: { publisher: undefined, numerator: 7n, denominator: 4n, validUntil: expiry },
+    quote: { amount: 263n },
+  });
+
+  for (const malformed of [
+    '0x' as const,
+    encodeAbiParameters(words, [1n << 64n, 4n, expiry]),
+    new Error('execution reverted'),
+  ]) {
+    rateReadback = malformed;
+    expect(await atp.read.sinFee(locator, live)).toMatchObject({
+      status: 'available',
+      canElect: true,
+      rate: undefined,
+      quote: undefined,
+    });
+  }
+  expect((await atp.prepare.sinFeeApproval(locator, seller, { increaseBy: 263n })).args).toEqual([
+    getAddress(f.addr.SettlementEngine),
+    263n,
+  ]);
+  rateReadback = new Error('provider down');
+  await expect(atp.read.sinFee(locator, live)).rejects.toMatchObject({ code: 'RPC_ERROR' });
 });
 
 it('C3/C6 direct completion creates fee obligations, optional receipt and append-only metadata', async () => {
@@ -559,7 +904,8 @@ it('C1/C5 contract-root admission uses its own ACM-context proof and optional re
 });
 
 it('C2 existing Atom reads and settles on snapshotted config after a new config activates', async () => {
-  const id = await create(f);
+  const token = await stablecoin(f);
+  const id = await create(f, { intent: { settlementToken: token } });
   const policy = await deploy('SettlementFeePolicy', [
     accounts[0]!.address,
     accounts[0]!.address,
@@ -577,10 +923,19 @@ it('C2 existing Atom reads and settles on snapshotted config after a new config 
     policy,
   ]);
   const next = { ...f.cfg, feePolicy: policy, settlementEngine: engine },
-    nextId = configId(31337n, f.addr.AtomCore, next);
+    nextId = configId(31337n, f.addr.AtomCore, next, PROTOCOL_VERSION);
   await tx(f.addr.ProtocolConfigRegistry, abis.ProtocolConfigRegistry, 'registerConfig', [next]);
   await tx(f.addr.ProtocolConfigRegistry, abis.ProtocolConfigRegistry, 'activateConfig', [nextId]);
   expect((await verifyDeployment(pc, f.d, { blockTag: 'latest' })).config.status).toBe(2);
+  const atp = createAtpClient({ publicClient: pc, deployment: f.d });
+  const locator = { chainId: 31337n, atomCore: f.addr.AtomCore, atomId: id };
+  const approval = await atp.prepare.sinFeeApproval(locator, accounts[2]!.address, {
+    increaseBy: 42n,
+  });
+  expect(approval.args).toEqual([getAddress(f.addr.SettlementEngine), 42n]);
+  expect(() => atp.prepare.approval(f.addr.SIN, engine, 42n, accounts[2]!.address)).toThrow(
+    /spender/,
+  );
   const result = await execute(
     f,
     prepareCall(f.d, 'AtomCore', 'cancelPending', [id], accounts[1]!.address),

@@ -20,7 +20,7 @@ execFileSync(
 );
 const smoke =
   "import { PROTOCOL_VERSION, metadataDigest, prepareCall, hashStruct } from '@sinera/atp-sdk';\n" +
-  "if(PROTOCOL_VERSION!=='2.4.0')throw Error('version');\n" +
+  "if(PROTOCOL_VERSION!=='2.5.0')throw Error('version');\n" +
   "if(metadataDigest(new Uint8Array())!=='0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470')throw Error('keccak');\n" +
   "hashStruct('TimePolicy',{acceptanceWindow:1n,reacceptanceWindow:1n,executionDuration:0n,challengeWindow:1n});\n" +
   "console.log('Isolated ESM consumer passed.');\n";

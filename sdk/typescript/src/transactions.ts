@@ -11,7 +11,13 @@ import type {
 } from 'viem';
 import { abis } from './generated.js';
 import type { AssetPolicy, AtomIntent, ResolutionPolicy, TimePolicy } from './model.js';
-import { atomId, hashStruct, typedData } from './hashing.js';
+import {
+  atomId,
+  hashStruct,
+  LEGACY_PROTOCOL_VERSION,
+  PROTOCOL_VERSION,
+  typedData,
+} from './hashing.js';
 import { address, equalAddress, hex, requireCondition, uint } from './validation.js';
 import { assertAdmittedFeeSnapshot } from './fees.js';
 import { AtpError, asAtpError } from './errors.js';
@@ -52,6 +58,7 @@ export const publicActions = {
   AssetRegistry: ['createAsset', 'increaseInventory'],
   TimeExecutor: ['execute', 'executeBatch'],
   EscrowVault: ['claimFee'],
+  SettlementEngine: ['setSinFeeElection'],
   ATPReceipt: ['claim'],
   ATPMetadataRegistry: ['publish'],
 } as const;
@@ -60,6 +67,13 @@ export type ActionName<M extends ActionModule> = Extract<
   (typeof publicActions)[M][number],
   ContractFunctionName<(typeof abis)[M], 'nonpayable' | 'payable'>
 >;
+/**
+ * What a SIN fee approval was computed from: the Seller's allowance for the SettlementEngine
+ * when it was prepared, and either the increase on top of it or an explicit revocation.
+ */
+export type SinAllowanceBasis =
+  | { readonly from: bigint; readonly increaseBy: bigint; readonly revoke?: never }
+  | { readonly from: bigint; readonly revoke: true; readonly increaseBy?: never };
 export type PreparedCall = Readonly<{
   module: ModuleName | 'ERC20';
   functionName: string;
@@ -70,6 +84,8 @@ export type PreparedCall = Readonly<{
   account: Address;
   data: Hex;
   value: 0n;
+  /** Present only on a SIN fee approval of the SettlementEngine. */
+  sinAllowance?: SinAllowanceBasis;
 }>;
 function freezeDeep<T>(value: T): T {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -86,6 +102,7 @@ function encodedCall(
   args: readonly unknown[],
   to: Address,
   account: Address,
+  sinAllowance?: SinAllowanceBasis,
 ): PreparedCall {
   address(to, true);
   address(account, true);
@@ -102,6 +119,7 @@ function encodedCall(
     account,
     data: encodeFunctionData({ abi, functionName, args: cloned }),
     value: 0n,
+    ...(sinAllowance === undefined ? {} : { sinAllowance: structuredClone(sinAllowance) }),
   });
 }
 export function prepareCall<M extends ActionModule, F extends ActionName<M>>(
@@ -113,6 +131,11 @@ export function prepareCall<M extends ActionModule, F extends ActionName<M>>(
 ): PreparedCall {
   const allowed = (publicActions as Record<string, readonly string[]>)[module];
   requireCondition(allowed?.includes(name), 'Not an allowed public action');
+  if (module === 'SettlementEngine')
+    requireCondition(
+      deployment.protocolVersion !== LEGACY_PROTOCOL_VERSION,
+      'SIN fee election requires ATP 2.5',
+    );
   return encodedCall(
     deployment,
     module,
@@ -123,6 +146,26 @@ export function prepareCall<M extends ActionModule, F extends ActionName<M>>(
     account,
   );
 }
+const MAX_UINT256 = (1n << 256n) - 1n;
+function isPinned(deployment: Deployment, module: ModuleName, target: unknown): boolean {
+  return (
+    deployment.modules[module] !== undefined &&
+    equalAddress(target as Address, binding(deployment, module).address)
+  );
+}
+function unsafeEngineApproval(): never {
+  throw new AtpError(
+    'UNSAFE_APPROVAL',
+    "The Seller's SIN allowance for the SettlementEngine is shared by all its Atoms and may " +
+      'only change through prepare.sinFeeApproval, not a generic spender approval',
+  );
+}
+/**
+ * Prepares an exact ERC20 approval of the pinned EscrowVault, as an Atom's payer needs before
+ * escrow. No other spender is accepted. The SettlementEngine's SIN allowance is shared by all of
+ * the Seller's Atoms and changes only through prepareSinFeeApproval, so an engine spender is
+ * refused with UNSAFE_APPROVAL.
+ */
 export function approvalCall(
   deployment: Deployment,
   token: Address,
@@ -132,11 +175,69 @@ export function approvalCall(
 ): PreparedCall {
   address(token, true);
   uint(amount);
+  if (isPinned(deployment, 'SettlementEngine', spender)) unsafeEngineApproval();
   requireCondition(
-    equalAddress(spender, binding(deployment, 'EscrowVault').address),
-    'ERC20 spender must be pinned Vault',
+    isPinned(deployment, 'EscrowVault', spender),
+    'ERC20 spender must be the pinned Vault',
   );
   return encodedCall(deployment, 'ERC20', abis.SIN, 'approve', [spender, amount], token, owner);
+}
+/** The allowance total a SIN fee approval sets: the basis plus the increase, or zero. */
+export function sinAllowanceTotal(basis: SinAllowanceBasis): bigint {
+  uint(basis.from);
+  if (basis.revoke === true) return 0n;
+  uint(basis.increaseBy);
+  requireCondition(basis.increaseBy > 0n, 'SIN allowance increase must be positive');
+  const total = basis.from + basis.increaseBy;
+  return total > MAX_UINT256 ? MAX_UINT256 : total;
+}
+/**
+ * Prepares the Seller's approval of the pinned SettlementEngine for the pinned SIN. The amount
+ * is derived from `basis`, never supplied, so it can only add to the allowance it was computed
+ * from or, with `revoke`, set it to zero. Use prepareSinFeeApproval, which reads the basis.
+ */
+export function sinFeeApprovalCall(
+  deployment: Deployment,
+  token: Address,
+  spender: Address,
+  basis: SinAllowanceBasis,
+  owner: Address,
+): PreparedCall {
+  checkSinApprovalTarget(deployment, token, spender);
+  return encodedCall(
+    deployment,
+    'ERC20',
+    abis.SIN,
+    'approve',
+    [spender, sinAllowanceTotal(basis)],
+    token,
+    owner,
+    basis,
+  );
+}
+function checkSinApprovalTarget(deployment: Deployment, token: Address, spender: Address) {
+  address(token, true);
+  requireCondition(
+    deployment.protocolVersion !== LEGACY_PROTOCOL_VERSION,
+    'SIN fee approval requires ATP 2.5',
+  );
+  requireCondition(
+    isPinned(deployment, 'SettlementEngine', spender) && isPinned(deployment, 'SIN', token),
+    'SIN fee approval must name the pinned SIN and the pinned SettlementEngine',
+  );
+}
+/** A prepared approval is either the exact Vault approval or a basis-derived SIN fee approval. */
+function checkApprovalCall(deployment: Deployment, call: PreparedCall) {
+  const [spender, amount] = call.args as [Address, bigint];
+  if (isPinned(deployment, 'EscrowVault', spender)) {
+    requireCondition(call.sinAllowance === undefined, 'Vault approval carries no SIN basis');
+    return;
+  }
+  if (!isPinned(deployment, 'SettlementEngine', spender))
+    throw new Error('ERC20 spender must be the pinned Vault');
+  checkSinApprovalTarget(deployment, call.to, spender);
+  if (call.sinAllowance === undefined || amount !== sinAllowanceTotal(call.sinAllowance))
+    unsafeEngineApproval();
 }
 function checkPrepared(deployment: Deployment, call: PreparedCall) {
   requireCondition(
@@ -152,14 +253,12 @@ function checkPrepared(deployment: Deployment, call: PreparedCall) {
     );
     address(call.args[0]);
     uint(call.args[1]);
-    requireCondition(
-      equalAddress(
-        call.args[0],
-        binding(deployment, call.functionName === 'approve' ? 'EscrowVault' : 'SessionExecutor')
-          .address,
-      ),
-      'Wrong token action target',
-    );
+    if (call.functionName === 'approve') checkApprovalCall(deployment, call);
+    else
+      requireCondition(
+        equalAddress(call.args[0], binding(deployment, 'SessionExecutor').address),
+        'Wrong token action target',
+      );
   } else {
     const allowed = (publicActions as Record<string, readonly string[]>)[call.module];
     requireCondition(allowed?.includes(call.functionName), 'Not an allowed public action');
@@ -173,6 +272,63 @@ function checkPrepared(deployment: Deployment, call: PreparedCall) {
     encodeFunctionData({ abi, functionName: call.functionName, args: call.args }) === call.data,
     'Calldata changed',
   );
+}
+/**
+ * Verifies a prepared call against the pinned deployment. With `preflight` (simulation before a
+ * submission), a SIN fee approval must also not lower the Seller's current shared allowance
+ * unless it is an explicit revocation, and an increase must still start from the allowance it
+ * was computed from (ALLOWANCE_CHANGED otherwise).
+ */
+async function verifyPreparedCall(
+  client: PublicClient,
+  deployment: Deployment,
+  call: PreparedCall,
+  preflight: boolean,
+) {
+  checkPrepared(deployment, call);
+  const { config, protocolVersion, observation } = await verifyDeployment(client, deployment, {
+    blockTag: 'latest',
+  });
+  const isEngineApproval =
+    call.module === 'ERC20' &&
+    call.functionName === 'approve' &&
+    !equalAddress(call.args[0] as Address, config.escrowVault);
+  if (isEngineApproval || call.module === 'SettlementEngine')
+    requireCondition(protocolVersion === PROTOCOL_VERSION, 'Optional SIN fees require ATP 2.5');
+  if (isEngineApproval) {
+    const sinToken = (await callAt(
+      client,
+      binding(deployment, 'SettlementFeePolicy').address,
+      abis.SettlementFeePolicy,
+      'sinToken',
+      [],
+      observation,
+    )) as Address;
+    requireCondition(
+      equalAddress(call.to, sinToken),
+      'SIN token differs from snapshotted fee policy',
+    );
+    if (preflight && call.sinAllowance?.revoke !== true) {
+      const current = (await callAt(
+        client,
+        call.to,
+        abis.SIN,
+        'allowance',
+        [call.account, call.args[0]],
+        observation,
+      )) as bigint;
+      if ((call.args[1] as bigint) < current) unsafeEngineApproval();
+      // Two increases prepared from the same allowance would otherwise overwrite each other.
+      if (call.sinAllowance !== undefined && call.sinAllowance.from !== current)
+        throw new AtpError(
+          'ALLOWANCE_CHANGED',
+          'The SIN allowance changed after this approval was prepared; prepare it again',
+          undefined,
+          { expected: call.sinAllowance.from, observed: current },
+        );
+    }
+  }
+  return observation;
 }
 export type DecodedEvent = {
   module: ModuleName;
@@ -240,8 +396,7 @@ export async function simulate(
 ): Promise<Simulation> {
   const pinned = freezeDeep(structuredClone(deployment));
   const draft = freezeDeep(structuredClone(call));
-  checkPrepared(pinned, draft);
-  const { observation } = await verifyDeployment(client, pinned, { blockTag: 'latest' });
+  const observation = await verifyPreparedCall(client, pinned, draft, true);
   try {
     const response = await rawRequest(client, 'eth_call', [
       { from: draft.account, to: draft.to, data: draft.data, value: '0x0' },
@@ -306,8 +461,7 @@ export async function waitAndReadback(
   submitted: Submitted,
   options: { confirmations?: number; timeout?: number; read?: ReadOptions } = {},
 ) {
-  checkPrepared(deployment, submitted.call);
-  await verifyDeployment(client, deployment, { blockTag: 'latest' });
+  await verifyPreparedCall(client, deployment, submitted.call, false);
   let receipt;
   try {
     receipt = await client.waitForTransactionReceipt({

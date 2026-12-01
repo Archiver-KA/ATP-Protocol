@@ -3,6 +3,19 @@ import { hashStruct } from './hashing.js';
 import { address, requireCondition, uint } from './validation.js';
 import { FeeClass } from './constants.js';
 
+/** Converts the floored 150 bp stablecoin fee basis into SIN base units, rounding up. */
+export function quoteSinSaleFee(gross: bigint, numerator: bigint, denominator: bigint) {
+  uint(gross);
+  uint(numerator, 64);
+  uint(denominator, 64);
+  requireCondition(numerator > 0n && denominator > 0n, 'SIN rate must be positive');
+  const stableBasis = (gross * 150n) / 10000n;
+  const amount = (stableBasis * numerator + denominator - 1n) / denominator;
+  uint(amount);
+  const companyFee = amount / 2n;
+  return { stableBasis, amount, companyFee, ecosystemFee: amount - companyFee };
+}
+
 /**
  * Mirrors ATP creation admission (`IntentValidator._validateCommon`, BH-02): the fee snapshot must
  * have nonzero treasuries, fixed dispute/self-settlement rates and be exactly `SIN`/150 or

@@ -6,6 +6,7 @@ import { AccessControl } from "openzeppelin-contracts/access/AccessControl.sol";
 import { IProtocolModule } from "../interfaces/IProtocolModule.sol";
 import { ISettlementFeePolicy } from "../interfaces/ISettlementFeePolicy.sol";
 import { ATPConstants } from "../libraries/ATPConstants.sol";
+import { ATPFeeRules } from "../libraries/ATPFeeRules.sol";
 import { ATPHashing } from "../libraries/ATPHashing.sol";
 import { ATPTypes } from "../types/ATPTypes.sol";
 
@@ -15,7 +16,7 @@ contract SettlementFeePolicy is AccessControl, IProtocolModule, ISettlementFeePo
     bytes32 public constant POLICY_ADMIN_ROLE = keccak256("POLICY_ADMIN_ROLE");
     bytes32 public constant TOKEN_GUARDIAN_ROLE = keccak256("TOKEN_GUARDIAN_ROLE");
 
-    uint16 public constant SIN_TOTAL_FEE_BPS = 150;
+    uint16 public constant SIN_TOTAL_FEE_BPS = ATPFeeRules.SIN_TOTAL_FEE_BPS;
     uint16 public constant STABLECOIN_TOTAL_FEE_BPS = 250;
     uint16 public constant DISPUTE_FEE_BPS = 1500;
     uint16 public constant SELF_SETTLEMENT_FEE_BPS = 500;
@@ -27,6 +28,22 @@ contract SettlementFeePolicy is AccessControl, IProtocolModule, ISettlementFeePo
     address public immutable override disputeFeeTreasury;
 
     mapping(address token => TokenStatus status) public override tokenStatus;
+
+    struct SinRate {
+        uint64 numerator;
+        uint64 denominator;
+        uint64 validUntil;
+    }
+
+    mapping(address stablecoin => address publisher) public sinRatePublisher;
+    mapping(address stablecoin => SinRate rate) public sinRates;
+
+    error InvalidSinRate();
+    error UnauthorizedRatePublisher(address stablecoin, address caller);
+    event SinRatePublisherSet(address indexed stablecoin, address indexed publisher);
+    event SinRatePublished(
+        address indexed stablecoin, uint64 numerator, uint64 denominator, uint64 validUntil
+    );
 
     error ZeroAddress();
     error InvalidEscrowVault(address escrowVault);
@@ -111,6 +128,38 @@ contract SettlementFeePolicy is AccessControl, IProtocolModule, ISettlementFeePo
 
         tokenStatus[token] = TokenStatus.DISABLED;
         emit StablecoinStatusUpdated(token, previous, TokenStatus.DISABLED, msg.sender);
+    }
+
+    /// @notice Appoints or removes the price publisher for an exact approved stablecoin.
+    /// @dev Setting the publisher also invalidates any outstanding rate for this pair.
+    function setSinRatePublisher(address stablecoin, address publisher)
+        external
+        onlyRole(POLICY_ADMIN_ROLE)
+    {
+        _validateStablecoin(stablecoin);
+        if (publisher != address(0) && tokenStatus[stablecoin] != TokenStatus.ENABLED) {
+            revert UnsupportedSettlementToken(stablecoin);
+        }
+        delete sinRates[stablecoin];
+        sinRatePublisher[stablecoin] = publisher;
+        emit SinRatePublisherSet(stablecoin, publisher);
+    }
+
+    /// @notice Publishes SIN base units per stablecoin base unit, valid through validUntil.
+    function publishSinRate(
+        address stablecoin,
+        uint64 numerator,
+        uint64 denominator,
+        uint64 validUntil
+    ) external {
+        if (msg.sender != sinRatePublisher[stablecoin]) {
+            revert UnauthorizedRatePublisher(stablecoin, msg.sender);
+        }
+        if (numerator == 0 || denominator == 0 || validUntil <= block.timestamp) {
+            revert InvalidSinRate();
+        }
+        sinRates[stablecoin] = SinRate(numerator, denominator, validUntil);
+        emit SinRatePublished(stablecoin, numerator, denominator, validUntil);
     }
 
     function snapshot(address token) public view returns (ATPTypes.FeeSnapshot memory feeSnapshot) {

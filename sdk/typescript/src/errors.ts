@@ -10,7 +10,11 @@ export type AtpErrorCode =
   | 'RPC_ERROR'
   | 'PROTOCOL_REVERT'
   | 'USER_REJECTED'
-  | 'OUTCOME_UNKNOWN';
+  | 'OUTCOME_UNKNOWN'
+  /** An approval would replace the Seller's shared SIN allowance; use prepare.sinFeeApproval. */
+  | 'UNSAFE_APPROVAL'
+  /** The SIN allowance changed after this approval was prepared. Prepare it again, then retry. */
+  | 'ALLOWANCE_CHANGED';
 export class AtpError extends Error {
   constructor(
     public readonly code: AtpErrorCode,

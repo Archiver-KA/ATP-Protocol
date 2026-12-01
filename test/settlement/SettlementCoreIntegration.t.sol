@@ -102,51 +102,7 @@ contract SettlementCoreIntegrationTest is Test {
     }
 
     function test_CreateAndCompleteUsesCanonicalFeeSnapshotAndDrainsResources() public {
-        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy({
-            acceptanceWindow: 1 days,
-            reacceptanceWindow: 1 days,
-            executionDuration: 1 days,
-            challengeWindow: 1 days
-        });
-        ATPTypes.AssetPolicy memory assetPolicy = ATPTypes.AssetPolicy({
-            assetId: ASSET, releaseDisposition: ATPTypes.AssetDisposition.ENTITLE_BUYER
-        });
-        ATPTypes.ResolutionPolicy memory resolutionPolicy;
-        resolutionPolicy.openingMode = ATPTypes.DisputeOpeningMode.DISABLED;
-
-        ATPTypes.AtomIntent memory intent = ATPTypes.AtomIntent({
-            profileId: keccak256("DIRECT_COMMERCE"),
-            rootBuyer: BUYER,
-            rootSeller: SELLER,
-            payer: BUYER,
-            refundBeneficiary: BUYER,
-            objectRef: OBJECT_REF,
-            quantity: 100,
-            settlementToken: address(sin),
-            grossValue: 100_000,
-            acceptanceMode: ATPTypes.AcceptanceMode.SELLER,
-            completionMode: ATPTypes.CompletionMode.ROOT_ONLY,
-            timePolicyHash: intentValidator.hashTimePolicy(timePolicy),
-            assetPolicyHash: intentValidator.hashAssetPolicy(assetPolicy),
-            resolutionPolicyHash: intentValidator.hashResolutionPolicy(resolutionPolicy),
-            expectedFeePolicyHash: feePolicy.snapshotHash(address(sin)),
-            commercialPolicyHash: keccak256("terms"),
-            configId: configId,
-            intentDeadline: uint64(block.timestamp + 1 days),
-            intentSalt: 1
-        });
-
-        vm.prank(BUYER);
-        bytes32 atomId = core.createAndEscrow(
-            intent,
-            timePolicy,
-            assetPolicy,
-            resolutionPolicy,
-            bytes(""),
-            bytes(""),
-            bytes(""),
-            bytes("")
-        );
+        bytes32 atomId = _create(sin, 100_000);
 
         vm.prank(SELLER);
         core.acceptOriginal(atomId);
@@ -189,9 +145,118 @@ contract SettlementCoreIntegrationTest is Test {
         assertEq(record.configId, configId);
         assertEq(record.rootBuyer, BUYER);
         assertEq(record.rootSeller, SELLER);
-        assertEq(record.objectRef, intent.objectRef);
+        assertEq(record.objectRef, OBJECT_REF);
         assertEq(record.assetId, ASSET);
         assertEq(record.quantity, 100);
         assertEq(uint8(record.outcome), uint8(ATPTypes.TerminalOutcome.RELEASE));
+    }
+
+    function test_SellerPaysSinOnlyAtOrdinaryStableCompletion() public {
+        _assertSellerPaysSinAtRelease(false);
+    }
+
+    function test_SellerPaysSinOnlyAtOrdinaryStableTimeout() public {
+        _assertSellerPaysSinAtRelease(true);
+    }
+
+    function _assertSellerPaysSinAtRelease(bool timeout) private {
+        MockERC20 stable = new MockERC20("USD Coin", "USDC");
+        stable.mint(BUYER, 101_001);
+        vm.prank(BUYER);
+        stable.approve(address(vault), 101_001);
+        feePolicy.enableStablecoin(address(stable));
+        bytes32 atomId = _create(stable, 101_001);
+        uint64 deadline = uint64(block.timestamp + (timeout ? 2 days : 1 days));
+        feePolicy.setSinRatePublisher(address(stable), address(0xCAFE));
+        vm.prank(address(0xCAFE));
+        feePolicy.publishSinRate(address(stable), 3, 2, deadline);
+        vm.startPrank(SELLER);
+        core.acceptOriginal(atomId);
+        engine.setSinFeeElection(atomId, 2_273, deadline);
+        vm.stopPrank();
+        assertEq(vault.totalAccounted(address(stable)), 101_001);
+        assertEq(vault.totalAccounted(address(sin)), 0);
+        assertEq(sin.balanceOf(SELLER), 0);
+        // Seller can acquire and approve SIN after acceptance and election.
+        sin.mint(SELLER, 2_274);
+        vm.prank(SELLER);
+        sin.approve(address(engine), 2_273);
+        vm.warp(deadline);
+        if (timeout) {
+            assertTrue(core.executeTimeout(atomId));
+        } else {
+            vm.prank(BUYER);
+            core.confirmCompletion(atomId);
+        }
+        assertEq(stable.balanceOf(SELLER), 101_001);
+        assertEq(sin.balanceOf(SELLER), 1);
+        assertEq(vault.totalAccounted(address(stable)), 0);
+        assertEq(vault.excessBalance(address(sin)), 0);
+        assertEq(vault.totalAccounted(address(sin)), 2_273);
+        assertEq(vault.activeFeeClaimsForConfig(configId), 2);
+        IEscrowVault.FeeClaimView memory company =
+            vault.feeClaimOf(atomId, IEscrowVault.FeeKind.COMPANY);
+        assertEq(company.token, address(sin));
+        assertEq(company.recipient, COMPANY);
+        assertEq(company.amount, 1_136);
+        vault.claimFee(atomId, IEscrowVault.FeeKind.COMPANY);
+        vault.claimFee(atomId, IEscrowVault.FeeKind.ECOSYSTEM);
+        vm.expectRevert(
+            abi.encodeWithSelector(
+                EscrowVault.FeeClaimAlreadyPaid.selector, atomId, IEscrowVault.FeeKind.COMPANY
+            )
+        );
+        vault.claimFee(atomId, IEscrowVault.FeeKind.COMPANY);
+        assertEq(sin.balanceOf(ECOSYSTEM), 1_137);
+        assertEq(vault.activeFeeClaimsForConfig(configId), 0);
+        assertEq(vault.totalAccounted(address(sin)), 0);
+    }
+
+    function _create(MockERC20 token, uint256 gross) private returns (bytes32 atomId) {
+        ATPTypes.TimePolicy memory timePolicy = ATPTypes.TimePolicy({
+            acceptanceWindow: 1 days,
+            reacceptanceWindow: 1 days,
+            executionDuration: 1 days,
+            challengeWindow: 1 days
+        });
+        ATPTypes.AssetPolicy memory assetPolicy = ATPTypes.AssetPolicy({
+            assetId: ASSET, releaseDisposition: ATPTypes.AssetDisposition.ENTITLE_BUYER
+        });
+        ATPTypes.ResolutionPolicy memory resolutionPolicy;
+        resolutionPolicy.openingMode = ATPTypes.DisputeOpeningMode.DISABLED;
+
+        ATPTypes.AtomIntent memory intent = ATPTypes.AtomIntent({
+            profileId: keccak256("DIRECT_COMMERCE"),
+            rootBuyer: BUYER,
+            rootSeller: SELLER,
+            payer: BUYER,
+            refundBeneficiary: BUYER,
+            objectRef: OBJECT_REF,
+            quantity: 100,
+            settlementToken: address(token),
+            grossValue: gross,
+            acceptanceMode: ATPTypes.AcceptanceMode.SELLER,
+            completionMode: ATPTypes.CompletionMode.ROOT_ONLY,
+            timePolicyHash: intentValidator.hashTimePolicy(timePolicy),
+            assetPolicyHash: intentValidator.hashAssetPolicy(assetPolicy),
+            resolutionPolicyHash: intentValidator.hashResolutionPolicy(resolutionPolicy),
+            expectedFeePolicyHash: feePolicy.snapshotHash(address(token)),
+            commercialPolicyHash: keccak256("terms"),
+            configId: configId,
+            intentDeadline: uint64(block.timestamp + 1 days),
+            intentSalt: 1
+        });
+
+        vm.prank(BUYER);
+        atomId = core.createAndEscrow(
+            intent,
+            timePolicy,
+            assetPolicy,
+            resolutionPolicy,
+            bytes(""),
+            bytes(""),
+            bytes(""),
+            bytes("")
+        );
     }
 }
