@@ -1,0 +1,284 @@
+import { expect, it } from 'vitest';
+import {
+  encodeErrorResult,
+  encodeFunctionResult,
+  decodeFunctionData,
+  keccak256,
+  zeroHash,
+} from 'viem';
+import { abis } from '../src/generated.js';
+import { inspectDeployment, verifyDeployment } from '../src/read.js';
+import { createAtpClient } from '../src/client.js';
+import { configId } from '../src/hashing.js';
+
+const a = (n: number) => ('0x' + n.toString(16).padStart(40, '0')) as any;
+const CODE = '0x6000';
+const HASH = keccak256(CODE);
+const modules = {
+  AtomCore: { address: a(1), runtimeHash: HASH },
+  ProtocolConfigRegistry: { address: a(2), runtimeHash: HASH },
+  EscrowVault: { address: a(3), runtimeHash: HASH },
+  AssetRegistry: { address: a(4), runtimeHash: HASH },
+  SettlementFeePolicy: { address: a(5), runtimeHash: HASH },
+  SettlementEngine: { address: a(6), runtimeHash: HASH },
+  DelegationManager: { address: a(7), runtimeHash: HASH },
+  ArbitrationCaseManager: { address: a(8), runtimeHash: HASH },
+  TimeExecutor: { address: a(9), runtimeHash: HASH },
+};
+const config = {
+  escrowVault: a(3),
+  assetRegistry: a(4),
+  feePolicy: a(5),
+  settlementEngine: a(6),
+  delegationManager: a(7),
+  arbitrationCaseManager: a(8),
+  authorityProfileHash: ('0x' + '01'.repeat(32)) as any,
+  status: 2,
+};
+const deployment = {
+  chainId: 97n,
+  configId: configId(97n, a(1), config),
+  modules,
+  deploymentBlock: 1n,
+};
+const blockHash = ('0x' + 'ab'.repeat(32)) as any;
+
+type World = {
+  chain?: number;
+  reorg?: boolean;
+  broken?: boolean;
+  code?: Record<string, string>;
+  version?: string;
+  backlink?: string;
+  stored?: typeof config;
+  /** The registry reverts for the pinned id, as it does for an id it does not hold. */
+  unknownConfig?: boolean;
+};
+function mock(world: World = {}) {
+  const calls: any[] = [];
+  const rpc: any = {
+    getChainId: async () => world.chain ?? 97,
+    getBlock: async (args: any) => ({
+      number: 10n,
+      hash: world.reorg && args.blockNumber ? zeroHash : blockHash,
+      timestamp: 1000n,
+    }),
+    request: async (arg: any) => {
+      calls.push(arg);
+      if (world.broken) throw new Error('provider down');
+      if (arg.method === 'eth_getCode') return world.code?.[arg.params[0]] ?? CODE;
+      const to = arg.params[0].to;
+      const abi = to === a(1) ? abis.AtomCore : abis.ProtocolConfigRegistry;
+      const decoded = decodeFunctionData({ abi, data: arg.params[0].data }) as any;
+      const result =
+        decoded.functionName === 'protocolVersion'
+          ? (world.version ?? '2.4.0')
+          : decoded.functionName === 'configRegistry'
+            ? (world.backlink ?? a(2))
+            : decoded.functionName === 'getConfig'
+              ? (world.stored ?? config)
+              : undefined;
+      if (decoded.functionName === 'getConfig' && world.unknownConfig)
+        throw Object.assign(new Error('execution reverted'), {
+          code: 3,
+          data: encodeErrorResult({
+            abi: abis.ProtocolConfigRegistry,
+            errorName: 'ConfigNotFound',
+            args: [deployment.configId],
+          }),
+        });
+      return encodeFunctionResult({ abi, functionName: decoded.functionName, result } as any);
+    },
+  };
+  return { rpc, calls };
+}
+const row = (r: any, kind: string, module?: string) =>
+  r.checks.find((c: any) => c.kind === kind && c.module === module);
+/** What `verifyDeployment` does for the same world: null when it succeeds, else its message. */
+async function verdict(world: World, dep: any = deployment): Promise<string | null> {
+  try {
+    await verifyDeployment(mock(world).rpc, dep);
+    return null;
+  } catch (e: any) {
+    return String(e.message);
+  }
+}
+
+it('C8 reports every comparison when the chain matches the record', async () => {
+  const { rpc, calls } = mock();
+  const r = await inspectDeployment(rpc, deployment);
+  expect(r.ok).toBe(true);
+  expect(r.checks.filter((c) => c.kind === 'runtime')).toHaveLength(9);
+  expect(r.checks.filter((c) => c.kind === 'configBinding')).toHaveLength(6);
+  expect(r.checks.every((c) => c.status === 'match')).toBe(true);
+  expect(row(r, 'runtime', 'AtomCore')).toMatchObject({ expected: HASH, observed: HASH });
+  expect(row(r, 'protocolVersion')).toMatchObject({ expected: '2.4.0', observed: '2.4.0' });
+  expect(row(r, 'configId')).toMatchObject({
+    expected: deployment.configId,
+    observed: deployment.configId,
+  });
+  expect(r.config?.status).toBe(2);
+  expect(r.observation.blockHash).toBe(blockHash);
+  // Every read is pinned to the observed block, exactly as in verification.
+  expect(calls.every((c) => c.params.at(-1).blockHash === blockHash)).toBe(true);
+  expect(calls.every((c) => c.method === 'eth_call' || c.method === 'eth_getCode')).toBe(true);
+  expect(await verdict({})).toBeNull();
+});
+
+it('C8 names the one module whose code differs and still checks the rest', async () => {
+  const world = { code: { [a(9)]: '0x6001' } };
+  const r = await inspectDeployment(mock(world).rpc, deployment);
+  expect(r.ok).toBe(false);
+  expect(row(r, 'runtime', 'TimeExecutor')).toMatchObject({
+    status: 'mismatch',
+    expected: HASH,
+    observed: keccak256('0x6001'),
+  });
+  expect(r.checks.filter((c) => c.status !== 'match')).toHaveLength(1);
+  expect(await verdict(world)).toBe('Runtime mismatch: TimeExecutor');
+});
+
+it('C8 reports an address with no code as observed null', async () => {
+  const world = { code: { [a(3)]: '0x' } };
+  const r = await inspectDeployment(mock(world).rpc, deployment);
+  expect(row(r, 'runtime', 'EscrowVault')).toMatchObject({ status: 'mismatch', observed: null });
+  expect(await verdict(world)).toBe('Runtime mismatch: EscrowVault');
+});
+
+it('C8 reads nothing from AtomCore or the registry when either is not the pinned code', async () => {
+  for (const target of [a(1), a(2)]) {
+    const { rpc, calls } = mock({ code: { [target]: '0x6001' } });
+    const r = await inspectDeployment(rpc, deployment);
+    expect(r.ok).toBe(false);
+    expect(r.config).toBeUndefined();
+    for (const kind of ['protocolVersion', 'registryLink', 'configId'])
+      expect(row(r, kind)).toMatchObject({ status: 'unchecked', observed: null });
+    expect(r.checks.filter((c) => c.kind === 'configBinding')).toHaveLength(6);
+    expect(
+      r.checks.filter((c) => c.kind === 'configBinding').every((c) => c.status === 'unchecked'),
+    ).toBe(true);
+    expect(calls.some((c) => c.method === 'eth_call')).toBe(false);
+  }
+  expect(await verdict({ code: { [a(1)]: '0x6001' } })).toBe('Runtime mismatch: AtomCore');
+});
+
+it('C8 separates version, registry link and configuration id', async () => {
+  const v = await inspectDeployment(mock({ version: '2.3.0' }).rpc, deployment);
+  expect(row(v, 'protocolVersion')).toMatchObject({ status: 'mismatch', observed: '2.3.0' });
+  expect(row(v, 'registryLink').status).toBe('match');
+  expect(row(v, 'configId').status).toBe('match');
+
+  const b = await inspectDeployment(mock({ backlink: a(99) }).rpc, deployment);
+  expect(row(b, 'registryLink')).toMatchObject({ status: 'mismatch', observed: a(99) });
+  expect(row(b, 'protocolVersion').status).toBe('match');
+
+  // The lifecycle status is not part of the configuration id; an authority profile is.
+  const stored = { ...config, authorityProfileHash: ('0x' + '02'.repeat(32)) as any };
+  const c = await inspectDeployment(mock({ stored }).rpc, deployment);
+  expect(row(c, 'configId')).toMatchObject({
+    status: 'mismatch',
+    observed: configId(97n, a(1), stored),
+  });
+  // A configuration that is not the pinned one says nothing about the pinned bindings.
+  expect(
+    c.checks.filter((x) => x.kind === 'configBinding').every((x) => x.status === 'unchecked'),
+  ).toBe(true);
+
+  for (const world of [{ version: '2.3.0' }, { backlink: a(99) }, { stored }])
+    expect(await verdict(world)).toBe('Version, registry or config mismatch');
+});
+
+it('C8 a registry that does not hold the pinned id is a configuration mismatch', async () => {
+  const world = { unknownConfig: true };
+  const r = await inspectDeployment(mock(world).rpc, deployment);
+  expect(r.ok).toBe(false);
+  expect(r.config).toBeUndefined();
+  expect(row(r, 'configId')).toMatchObject({ status: 'mismatch', observed: null });
+  expect(row(r, 'protocolVersion').status).toBe('match');
+  expect(row(r, 'registryLink').status).toBe('match');
+  expect(
+    r.checks.filter((c) => c.kind === 'configBinding').every((c) => c.status === 'unchecked'),
+  ).toBe(true);
+  // Verification still throws the revert itself, as it did before the inspection existed.
+  await expect(verifyDeployment(mock(world).rpc, deployment)).rejects.toMatchObject({
+    code: 'PROTOCOL_REVERT',
+  });
+});
+
+it('C8 names the module the configuration binds to another address', async () => {
+  const dep = {
+    ...deployment,
+    modules: { ...modules, SettlementEngine: { address: a(66), runtimeHash: HASH } },
+  };
+  const r = await inspectDeployment(mock().rpc, dep);
+  expect(r.ok).toBe(false);
+  expect(row(r, 'configBinding', 'SettlementEngine')).toMatchObject({
+    status: 'mismatch',
+    expected: a(66),
+    observed: a(6),
+  });
+  expect(row(r, 'configBinding', 'EscrowVault').status).toBe('match');
+  expect(await verdict({}, dep)).toBe('Config module mismatch: SettlementEngine');
+});
+
+it('C8 a configuration that only changed lifecycle status still matches its id', async () => {
+  const r = await inspectDeployment(mock({ stored: { ...config, status: 3 } }).rpc, deployment);
+  expect(r.ok).toBe(true);
+  expect(r.config?.status).toBe(3);
+});
+
+it('C8 has no binding row for a module the record does not pin', async () => {
+  const dep = {
+    ...deployment,
+    modules: { AtomCore: modules.AtomCore, ProtocolConfigRegistry: modules.ProtocolConfigRegistry },
+  };
+  const r = await inspectDeployment(mock().rpc, dep);
+  expect(r.ok).toBe(true);
+  expect(r.checks.filter((c) => c.kind === 'configBinding')).toHaveLength(0);
+});
+
+it('C8 ok is true exactly when verification succeeds', async () => {
+  const worlds: [World, any][] = [
+    [{}, deployment],
+    [{ code: { [a(9)]: '0x6001' } }, deployment],
+    [{ code: { [a(1)]: '0x' } }, deployment],
+    [{ code: { [a(2)]: '0x6001' } }, deployment],
+    [{ version: '9.9.9' }, deployment],
+    [{ backlink: a(77) }, deployment],
+    [{ stored: { ...config, escrowVault: a(33) } }, deployment],
+    [{ unknownConfig: true }, deployment],
+    [{}, { ...deployment, configId: ('0x' + '02'.repeat(32)) as any }],
+    [
+      {},
+      {
+        ...deployment,
+        modules: { ...modules, EscrowVault: { address: a(31), runtimeHash: HASH } },
+      },
+    ],
+  ];
+  for (const [world, dep] of worlds) {
+    const r = await inspectDeployment(mock(world).rpc, dep);
+    expect(r.ok).toBe((await verdict(world, dep)) === null);
+    expect(r.ok).toBe(r.checks.every((c) => c.status === 'match'));
+  }
+});
+
+it('C8 still throws when there is nothing to compare', async () => {
+  await expect(inspectDeployment(mock({ chain: 98 }).rpc, deployment)).rejects.toMatchObject({
+    code: 'CHAIN_MISMATCH',
+  });
+  await expect(inspectDeployment(mock({ reorg: true }).rpc, deployment)).rejects.toMatchObject({
+    code: 'REORG',
+  });
+  await expect(inspectDeployment(mock({ broken: true }).rpc, deployment)).rejects.toThrow();
+  await expect(
+    inspectDeployment(mock().rpc, { ...deployment, deploymentBlock: 11n }),
+  ).rejects.toMatchObject({ code: 'STALE_BLOCK' });
+});
+
+it('C8 the client exposes the inspection beside verification', async () => {
+  const atp = createAtpClient({ publicClient: mock().rpc, deployment });
+  const r = await atp.read.inspect();
+  expect(r.ok).toBe(true);
+  expect((await atp.read.verify()).observation.blockHash).toBe(r.observation.blockHash);
+});
