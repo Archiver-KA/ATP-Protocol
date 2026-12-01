@@ -1,0 +1,64 @@
+Business Source License 1.1
+
+License text copyright (c) 2017 MariaDB Corporation Ab, All Rights Reserved.
+"Business Source License" is a trademark of MariaDB Corporation Ab.
+
+Parameters
+
+Licensor:             Archiver-KA
+
+Licensed Work:        The ATP Protocol repository, including all source code,
+                      scripts, documentation, and other materials in this
+                      repository, as of the publication of this license.
+
+Additional Use Grant: You may use, copy, modify, and distribute the Licensed
+                      Work for personal, educational, research, or other
+                      non-commercial purposes. Commercial use is not granted.
+
+Change Date:          2031-12-01
+
+Change License:       MIT
+
+Terms
+
+The Licensor hereby grants you the right to copy, modify, create derivative
+works, redistribute, and make non-production use of the Licensed Work. The
+Licensor may make an Additional Use Grant, above, permitting limited production
+use. No such grant is currently given.
+
+Effective on the Change Date, or such earlier time as the Licensor may notify,
+the Licensed Work will be provided under the Change License. Prior to that time,
+the Licensed Work is provided under this Business Source License.
+
+The Licensed Work is (c) Archiver-KA and/or its contributors. All other rights
+reserved.
+
+Your use of the Licensed Work is governed by this License and the terms of the
+Commercial Use restriction. Any use of the Licensed Work for commercial purposes
+requires separate written permission from the Licensor.
+
+For purposes of this License, "Commercial Use" includes using the Licensed Work,
+modified or unmodified, to operate a service; sell, lease, license, or otherwise
+provide access to the Licensed Work or a derivative work; obtain a commercial
+advantage or monetary compensation; or incorporate the Licensed Work into any
+product or process offered for commercial use.
+
+Evaluation, academic, testing, personal hobby use, and internal non-revenue-generating
+research are permitted under the Additional Use Grant, provided that use does not
+violate the Commercial Use restriction.
+
+TO THE EXTENT PERMITTED BY APPLICABLE LAW, THE LICENSED WORK IS PROVIDED ON AN
+"AS IS" BASIS. LICENSOR HEREBY DISCLAIMS ALL WARRANTIES AND CONDITIONS, EXPRESS
+OR IMPLIED, INCLUDING WITHOUT LIMITATION ANY WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT.
+
+IN NO EVENT AND UNDER NO LEGAL THEORY SHALL LICENSOR BE LIABLE TO YOU FOR DAMAGES,
+INCLUDING ANY DIRECT, INDIRECT, SPECIAL, INCIDENTAL, OR CONSEQUENTIAL DAMAGES,
+ARISING OUT OF THE USE OR INABILITY TO USE THE LICENSED WORK OR OUT OF OTHER
+DEALINGS IN THE LICENSED WORK, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+---
+
+The full Business Source License 1.1 text governs to the extent it supplements
+or conflicts with the summary above. Please retain this file in all copies or
+substantial portions of the Licensed Work.
